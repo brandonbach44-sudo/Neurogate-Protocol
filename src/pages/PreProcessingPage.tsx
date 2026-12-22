@@ -444,7 +444,7 @@ dcm2niix \\
                 ['Philips fMRI', '3T / 7T', 'SliceTiming not always embedded in DICOM; may be absent from JSON sidecar', 'Obtain timing from MR physicist if missing from sidecar; add manually'],
                 ['GE (older firmware)', '3T', 'One DICOM file per volume', 'No extra flag: dcm2niix stacks files from one series into a 4D volume. Check the volume count in the output'],
                 ['GE fMRI', '3T', 'SliceTiming not stored in standard DICOM tags on some GE sequences', 'Verify with scanner operator; add manually to JSON if absent'],
-                ['All scanners', '7T', 'B0 inhomogeneity is significantly higher; field maps become mandatory (not optional)', 'Always convert fmap/ series; set IntendedFor in field map JSON'],
+                ['All scanners', '7T', 'B0 inhomogeneity is significantly higher; field maps become mandatory (not optional)', 'Always convert the field-map series. NeuroGate fills in IntendedFor on export'],
               ].map(([scanner, field, issue, fix], i) => (
                 <tr key={i} className="border-t border-gray-100">
                   <td className="py-2.5 px-4 font-medium text-gray-800">{scanner}</td>
@@ -517,7 +517,7 @@ done`}</CodeBlock>
               7T Siemens scanners typically use MP2RAGE instead of MPRAGE for T1w. dcm2niix produces four volumes:
               INV1, INV2, UNI-Images (the usable T1w), and T1map. Rename the UNI-Images output to
               <code className="font-mono ml-1">_T1w.nii.gz</code> for BIDS compliance. Field maps are mandatory
-              at 7T and must include IntendedFor pointing to all BOLD and DWI series.
+              at 7T. NeuroGate fills in their IntendedFor field on export with every BOLD, DWI and ASL image in the session.
             </p>
           </div>
         </div>
@@ -598,7 +598,7 @@ dcm2niix -z y -b y -ba y -v 2 \\
                 <li>&#x2713;&nbsp; fMRI sidecar contains <code className="font-mono">TaskName</code></li>
                 <li>&#x2713;&nbsp; <code className="font-mono">PatientName</code>, <code className="font-mono">PatientID</code>, <code className="font-mono">PatientBirthDate</code> are absent from all sidecars</li>
                 <li>&#x2713;&nbsp; 4D fMRI volume count matches expected number of time points</li>
-                <li>&#x2713;&nbsp; 7T field map JSON contains <code className="font-mono">IntendedFor</code> pointing to all BOLD and DWI files</li>
+                <li>&#x2713;&nbsp; 7T field-map series were converted along with the scans they correct</li>
               </ul>
             </div>
           </div>
@@ -704,13 +704,26 @@ dcm2niix4pet /path/to/pet/dicom -d /path/to/output/pet \\
         {/* Quick start */}
         <div className="mt-8">
           <h3 className="text-sm font-semibold text-gray-900 mb-3">Quick start</h3>
-          <CodeBlock label="Deface a single anatomical scan">{`# Produces sub-ID001_ses-01_T1w_defaced.nii.gz next to the input
+          <CodeBlock label="Deface a single anatomical scan">{`# Writes sub-ID001_ses-01_T1w_defaced.nii.gz next to the input.
+# The original is not changed and still shows the face.
 pydeface sub-ID001_ses-01_T1w.nii.gz
 
 # Loop over every structural MRI in a folder
 for f in *_T1w.nii.gz *_T2w.nii.gz *_FLAIR.nii.gz *_PDw.nii.gz *_T2starw.nii.gz; do
   pydeface "$f"
+done
+
+# After checking the defaced files, move the originals out of the folder
+mkdir -p ../undefaced_originals
+for f in *_defaced.nii.gz; do
+  mv "\${f%_defaced.nii.gz}.nii.gz" ../undefaced_originals/
 done`}</CodeBlock>
+          <div className="mt-3 rounded-lg p-3 text-xs leading-relaxed" style={{ backgroundColor: 'rgba(239,68,68,0.06)', color: '#991b1b' }}>
+            <span className="font-semibold">Move the originals out before you add the folder.</span> Leave the .json
+            sidecars where they are; NeuroGate matches them to the defaced images. If an original is left next to its
+            _defaced copy, NeuroGate exports only the defaced one. It can't recognize originals in other folders or
+            under other names.
+          </div>
         </div>
 
         {/* Flags table */}
@@ -765,7 +778,7 @@ done`}</CodeBlock>
           <div className="md:col-span-2">
             <Eyebrow color={TEAL} bg="rgba(109,211,206,0.15)">Governance</Eyebrow>
             <h3 className="text-2xl font-bold text-white mt-3">
-              Why we require these two tools
+              Why conversion and defacing are required
             </h3>
             <p className="mt-3 text-sm leading-relaxed" style={{ color: 'rgba(255,255,255,0.7)' }}>
               The Regulatory Governance Framework (GOV-001) defines two obligations before any image leaves a

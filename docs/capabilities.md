@@ -2,7 +2,7 @@
 
 **This file is the single source of truth for what NeuroGate does.** Every user-facing document (GOV-001, SOP-BIDS-001, SOP-GUI-001, README) and every page in the app describes only what's listed here. When a feature is added or changed, update this file first, then the documents.
 
-It was verified line by line against the code on 2026-09-30 (version 1.0.1 plus that day's changes) and updated for each release since; this revision is for 1.9.0 (no upper limit on the institution prefix; paired files removed with their data file). File references are relative to the repo root.
+It was verified line by line against the code on 2026-09-30 (version 1.0.1 plus that day's changes) and updated for each release since; this revision is for 1.9.1 (undefaced originals are never exported; the date shift is never 0; documents downloadable as PDF). File references are relative to the repo root.
 
 ---
 
@@ -22,6 +22,7 @@ It was verified line by line against the code on 2026-09-30 (version 1.0.1 plus 
   - The browser version also processes everything on the visitor's computer. It has no upload code, so nothing is uploaded.
   - **Browser limits:** export is a ZIP download, files over 500 MB are left out (use the desktop app or CLI for those), files are held in memory, and there's no Install CLI button.
   - **Download page** (`/download`, linked as "Download" in the top navigation and footer; both links are hidden inside the desktop app): reads the latest release from GitHub's public API and links straight to the installer files, so visitors never need to use GitHub. It shows the version, release date, each file's size and per-platform install steps, and puts the visitor's detected system first. If the lookup fails, the buttons open the GitHub release page instead. Inside the desktop app the page says it updates itself.
+- **Documents:** GOV-001 and the two SOPs are shown on the Documentation page and can be downloaded there as PDFs (`public/docs/*.pdf`, built by `scripts/build-doc-pdfs.tsx`).
 - **The version** appears in the footer of the Home, Documentation, Pre-Processing and About pages.
 
 ## 2. Where processing happens
@@ -68,7 +69,7 @@ The stepper labels are **Structure · Drop Files · Mapping · Metadata · Valid
 - **Columns:** checkbox, Original File (BIDS path shown under it), Subject (free text), Session (dropdown; hidden for Single session), Modality (dropdown), Confidence.
 - **Confidence badges:** High (green), Medium (yellow), Low (orange), Needs Review (red).
 - **NIfTI header:** each image's dimensions are listed in its Detection Reasons, and a name that contradicts them (a 4D "T1w", a 3D "BOLD" or diffusion image) gets a WARNING reason there (§6).
-- **Badges under the file name:** "Guessed: pick a modality to export" (orange), "Duplicate of …" (yellow), "Derived: …" (blue).
+- **Badges under the file name:** "Guessed: pick a modality to export" (orange), "Duplicate of …" (yellow), "Undefaced original: not exported" (red), "Derived: …" (blue).
 - **Row detail:** clicking a row shows its Detection Reasons and File Info.
 - **Filters, with counts:** All, High, Medium, Low, Needs Review, Needs your decision.
 - **Bulk edits:** "Set session…" / "Set modality…" with **Apply**, "Set task…" (when the selection includes files that carry a task), **Remove N files**, and **Clear selection**.
@@ -173,6 +174,11 @@ No per-file corrections are possible in the CLI.
 - Localizer / scout scans.
 - PET attenuation CT / mu-map.
 - Anything unclassified, guessed, or a redundant copy of a series.
+- **Undefaced originals** (`src/lib/detection/defacedPairs.ts`): a NIfTI image with a defaced copy in the same folder, meaning the same name with `_defaced`/`-defaced` at the end or `defaced_`/`defaced-` at the start (any case, `.nii` or `.nii.gz`). Both conversions of a series converted twice count as originals.
+  - No Mapping change overrides this, and it still holds if the defaced copy is removed from the mapping.
+  - The defaced copy uses the original's JSON sidecar and gradient tables, for detection and export, whether or not the original is present. If it has a sidecar of its own, that one is used.
+  - Originals aren't covered by the defacing attestation. Removing one in Mapping leaves its sidecar with the defaced copy.
+  - Names only: an original in another folder, or with an unrelated name, isn't recognized (Validate may warn, §7).
 
 **Detection signals, strongest first:**
 1. The sidecar's DICOM `Modality` (`PT`, `CT`, `MR`) and PET-only fields.
@@ -217,6 +223,10 @@ No per-file corrections are possible in the CLI.
 - **Warnings:** files whose modality is only a guess and won't be exported (one per subject, listing them); unclassified file (not exported); orphaned JSON sidecar (not exported); duplicate sidecar; unmatched `.bval`/`.bvec`.
 - **Info:** special characters in a name; same series present twice.
 
+**Defacing** (warnings, one per subject; can be dismissed):
+- Undefaced originals that won't be exported, because a defaced copy is in the same folder (§6).
+- Structural images that may not be defaced: some of the subject's exported structural images have "defaced" in their names and these don't.
+
 **PHI in file and folder names:**
 - **Errors (can't be dismissed):** SSN; MRN (with an MRN/MR# prefix, 5–10 digits); a date-of-birth marker followed by digits; `patient|pt|subj|subject` followed by First Last; a subject group that looks like a person's name.
 - **Warnings:**
@@ -260,7 +270,7 @@ No per-file corrections are possible in the CLI.
 
 ## 8. De-identification on export (`src/lib/deidentify/`)
 
-- **Date shift:** each subject gets one random shift of −365 to +365 days (0 is possible), applied to EDF headers, JSON sidecars and `sessions.tsv` `acq_time`. The shift value isn't recorded anywhere.
+- **Date shift:** each subject gets one random shift of 1 to 365 days, earlier or later (never 0), applied to EDF headers, JSON sidecars and `sessions.tsv` `acq_time`. The shift value isn't recorded anywhere.
 - **EDF/BDF headers:**
   - **Patient field:** becomes `<sub-ID> X X X` if it has EDF+ structure (4+ parts), otherwise `X X X X`.
   - **Recording field:** in EDF+ "Startdate" form, the date is shifted and admin/technician codes become X. Otherwise only `dd-MMM-yyyy` dates in it are shifted and other text is kept.
@@ -319,7 +329,7 @@ No `participants.json`, `README` or `CHANGES` is generated.
   - **Kept across a reload** (`src/lib/audit/auditPersistence.ts`): the log is saved to tab storage after every change and restored when the page reloads, with a "Page reloaded; audit log restored" entry; numbering continues. Closing the tab or quitting the app clears it, so export it before closing. If tab storage is unavailable or full, it isn't saved.
 - **What's logged:**
   - **Setup:** structure selected, structure changed (from → to), files scanned, session restored.
-  - **Detection:** detection completed (counts).
+  - **Detection:** detection completed (counts); undefaced originals left out (count, only when there are any).
   - **Mapping:** session, modality, subject and task corrections (old → new); bulk applies (count); each removed file ("Removed from mapping: <file name>").
   - **Metadata:** institution configured, subject sessions, dataset description (when leaving Metadata; after going back, only what changed).
   - **Defacing attestation** (when it changes): ticked (with the number of structural MRI files it covers), unticked, or cleared on return because the structural MRI files changed.

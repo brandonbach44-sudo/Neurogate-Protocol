@@ -11,7 +11,7 @@ NeuroGate ships as one Electron desktop app (macOS Apple Silicon, Windows, Linux
 │                                                                      │
 │  Main process (electron/main.cjs)                                    │
 │   ├─ in-process Express server (server/index.js) on 127.0.0.1:3001   │
-│   │    serves the built frontend (dist/); upload routes not mounted  │
+│   │    serves the built frontend (dist/); no upload routes          │
 │   ├─ IPC: install-cli, choose/export/write/reveal export folder      │
 │   ├─ desktop export writer (electron/desktop-export.cjs, bundled)    │
 │   └─ update check (electron-updater, GitHub Releases)                │
@@ -31,7 +31,6 @@ CLI (src/cli/) ── esbuild → dist-cli/cli.cjs ── Node SEA → dist-cli/
 - **Plain CommonJS, no build step.** The main process is small, and `.cjs` avoids ESM/Electron interop problems even though the repo root is `"type": "module"`.
 - **In-process server, not a child process.** On launch it sets `PORT=3001` and `SERVE_STATIC=true`, then `require()`s `server/index.js` and calls its exported `start(3001, '127.0.0.1')`. The window loads `http://127.0.0.1:3001`. Serving the frontend from the same origin means the renderer needs no Electron-specific loading code. The server only serves pages (plus `/api/health`); there are no upload or processing routes.
   - An earlier design spawned a second copy of the app as a child process to run the server. That failed on real installed Windows builds (`spawn … ENOENT`), most likely because antivirus blocks an unsigned `.exe` launching itself. Running the server in-process removed that failure mode.
-  - `NEUROGATE_DESKTOP` tells the server not to mount its `/api/deidentify` and `/api/download` routes; the desktop app exports by streaming to disk instead.
   - The server binds to loopback only. If port 3001 is taken, the app shows an error and quits.
 - **Fast dev loop.** When `ELECTRON_START_URL` is set (by `scripts/dev-electron.mjs`, `npm run electron:dev:fast`), the window loads the Vite dev server instead and the server runs with `SERVE_STATIC=false`.
 - **Window security:** `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. External links open in the system browser.
@@ -69,6 +68,7 @@ Exposes one object, `window.neurogateDesktop`, with a fixed set of methods and n
 | `installCli()` | Install the bundled CLI (above). |
 | `getPathForFile(file)` | On-disk path of a dropped or browsed `File` (`webUtils.getPathForFile`), so export can stream from disk. |
 | `chooseExportFolder`, `exportToFolder`, `writeExportFile`, `revealExportFolder` | Folder export IPC. |
+| `setAuditUnsaved(unsaved)` | Tell the main process whether the audit log has unsaved entries. |
 | `onExportProgress(cb)` | Subscribe to per-file progress; returns an unsubscribe function. |
 
 A plain browser never loads the preload script, so the React app checks for `window.neurogateDesktop` to decide between desktop and browser behavior (Install CLI button, file caching, folder export vs. ZIP).
@@ -76,11 +76,11 @@ A plain browser never loads the preload script, so the React app checks for `win
 ## Renderer (React app, `src/`)
 
 - React 19 + React Router + Tailwind, built by Vite into `dist/`.
-- Pages: Home, Documentation (renders `public/docs/*.md` with react-markdown), Pre-Processing, About, and the 6-step tool (`src/pages/ToolPage.tsx`: Structure · Drop Files · Mapping · Metadata · Validate · Export).
+- Pages: Home, Documentation (renders `public/docs/*.md` with react-markdown), Pre-Processing, About, Download, and the 6-step tool (`src/pages/ToolPage.tsx`: Structure · Drop Files · Mapping · Metadata · Validate · Export).
 - **State** is React state in `ToolPage` plus an audit-log context (`src/lib/audit/AuditContext.tsx`). No external state library.
   - Metadata entries survive going back: `MetadataStep` hands its draft to `ToolPage` on Back and is seeded from it on return. `ToolPage` remembers what it last logged, so re-entering Metadata only logs values that changed.
   - "Change structure" (Drop Files and Mapping) clears files, results, Metadata and saved progress, returns to the Structure step with the current structure preselected, and logs `structure-changed`. The audit log is kept.
-- **Saved progress** (`src/lib/session/toolSession.ts`): file signatures (name, size, relative path) and detection results go to `sessionStorage` for 12 hours. Dropping the exact same file set again restores the mapping. File contents and Metadata entries are never saved there (Metadata is kept only in memory).
+- **Saved progress** (`src/lib/session/toolSession.ts`): file signatures (name, size, relative path) and detection results go to `sessionStorage` for 12 hours. Dropping the exact same file set again restores the mapping. The Metadata entries are saved beside them and restored with the mapping. File contents are never saved there.
 - **File contents in memory:** in the desktop app only file locations are kept; in a browser, files up to 500 MB are cached (`src/lib/fileCache.ts`).
 
 ## Shared libraries (`src/lib/`)
@@ -89,8 +89,8 @@ Used unchanged by the GUI, the CLI and the desktop export bundle.
 
 | Folder | Role |
 |---|---|
-| `detection/` | Extension classification, sidecar, EDF header and NIfTI header reading (`niftiHeaderReader.ts`: NIfTI-1/NIfTI-2 header bytes only, a small decompressed prefix for `.nii.gz`; keyed by relative path) (both keyed by folder + base name via `sidecarKey()`, so subjects with same-named files don't get each other's metadata), filename/folder/neighbour inference, subject grouping, custom-timepoint date and folder clustering, PET vocabulary. `engine.ts` combines the signals; the NIfTI volume count blocks the blind T1w fallback for a 4D series, flags names that contradict the dimensions, and sets PET framing when there's no sidecar. |
-| `validation/` | `bidsValidator.ts` (NeuroGate's own structure checks for its BIDS-based layout; the official bids-validator isn't used, since the layout deliberately differs from the official spec), `phiScanner.ts`, `requiredFilesChecker.ts`, `crossSessionChecker.ts`, `petChecker.ts`, and metadata/defacing checks in `engine.ts`. |
+| `detection/` | Extension classification, sidecar, EDF header and NIfTI header reading (`niftiHeaderReader.ts`: NIfTI-1/NIfTI-2 header bytes only, a small decompressed prefix for `.nii.gz`; keyed by relative path) (both keyed by folder + base name via `sidecarKey()`, so subjects with same-named files don't get each other's metadata), filename/folder/neighbour inference, subject grouping, custom-timepoint date and folder clustering, PET vocabulary, and `defacedPairs.ts` (undefaced originals beside their defaced copies). `engine.ts` combines the signals; the NIfTI volume count blocks the blind T1w fallback for a 4D series, flags names that contradict the dimensions, and sets PET framing when there's no sidecar. |
+| `validation/` | `bidsValidator.ts` (NeuroGate's own structure checks for its BIDS-based layout; the official bids-validator isn't used, since the layout deliberately differs from the official spec), `phiScanner.ts`, `requiredFilesChecker.ts`, `crossSessionChecker.ts`, `petChecker.ts`, `consistencyChecker.ts`, and metadata/defacing checks in `engine.ts`. |
 | `bids/` | `bidsNaming.ts` (entities, runs, collisions, and `tableFolder`, which puts electrodes/channels/events tables in `eeg/` or `ieeg/` beside their recording) and `exporter.ts` (`buildFileEntries()` produces the export file list; `generateZip()` is the browser ZIP path). |
 | `deidentify/` | `edfDeidentifier.ts` (256-byte header transform, per-subject date shifts, whole-buffer path); `edfStructure.ts` (pure EDF/BDF layout parsing for any signal count, EDF+/BDF+ annotation redaction in place at the same byte length, and the per-signal transducer/prefiltering check, shared by the whole-buffer and streaming paths); `persystLayDeidentifier.ts` (Persyst `.lay`: `File=` pointed at the renamed `.dat`, `[Patient]` reduced to Sex/Hand/TestTime with TestDate shifted, `[Comments]` redacted with the annotation rules); `jsonSidecarDeidentifier.ts` (identifying fields blanked and dates shifted at any depth; returns not-ok for anything that isn't a JSON object, so it's never exported). |
 | `audit/` | Audit logger, context and JSON/CSV exporter; `auditRedaction.ts` builds the shareable copy (original file names and paths become exported BIDS paths or `file-N`, subject groups become `sub-` IDs or `subject-N`, word-bounded matching) and `auditJsonFiles()` returns both files for an export. |
@@ -118,7 +118,7 @@ Unsaved-log guard: `AuditProvider` reports `hasUnsavedWork()` through the preloa
 Each check returns `ValidationIssue { id, category, severity, title, description, affectedFiles, subjectGroup?, session?, dismissable }`, and `finalizeReport()` counts them by severity and category. `passed` is false if any error exists.
 
 - **Severities:** `error`, `warning`, `info`.
-- **Categories produced:** `bids-structure`, `phi-risk`, `required-files`, `cross-session`, `metadata` (including the PET sidecar warning), `defacing`. The type also defines `file-format`, which no check currently emits.
+- **Categories produced:** `bids-structure`, `phi-risk`, `required-files`, `cross-session`, `metadata` (including the PET sidecar warning), `defacing`, `consistency`. The type also defines `file-format`, which no check currently emits.
 - **GUI:** errors that aren't dismissed block export. Most errors aren't dismissable; the Implant required-file errors are.
 - **CLI:** subject-scoped errors hold back that subject; other errors stop the export.
 
@@ -163,11 +163,11 @@ Every export writes two files: the full log (`audit_log_<timestamp>.json`, CLI `
 
 `package.json` `version` is the only place a release sets it. Vite (app) and esbuild (CLI and desktop bundles) replace `__APP_VERSION__` at build time; under tsx, `npm_package_version` is used. It appears in `dataset_description.json` `GeneratedBy`, the audit log header, the page footer (`src/components/Footer.tsx`), and the Home and About pages.
 
-Document versions are separate: `src/docVersions.ts` lists each `public/docs/*.md` document and its version for the Documentation page, and `tests/regression_docs.ts` fails if one disagrees with the document's own `| **Version** |` row.
+Document versions are separate: `src/docVersions.ts` lists each `public/docs/*.md` document and its version for the Documentation page, and `tests/regression_docs.ts` fails if one disagrees with the document's own `| **Version** |` row. `scripts/build-doc-pdfs.tsx` (`npm run docs:pdf`) renders each document to a PDF with Chrome and records the hash of its source in `public/docs/pdf-sources.json`; the same test fails if a document changed after its PDF was built.
 
 ## Release pipeline
 
-- `.github/workflows/release.yml` runs on a `v*.*.*` tag push (or manually). It checks the tag against `package.json`, then on Windows, macOS and Linux runners (Node 20): `npm ci` → `npm run regression` (all eight suites, including `tests/regression_pet.ts`, `tests/regression_edf_annotations.ts`, `tests/regression_nifti.ts` and `tests/regression_docs.ts`) → `npm run build` → `npm run cli:sea` → `npm run desktop:bundle` → `electron-builder --publish always` into a draft release. A final job adds download notes and publishes the release (a manual run leaves it as a draft). electron-updater ignores drafts, so nobody is offered a release that's missing a platform.
+- `.github/workflows/release.yml` runs on a `v*.*.*` tag push (or manually). It checks the tag against `package.json`, then on Windows, macOS and Linux runners (Node 20): `npm ci` → `npm run regression` (every `tests/regression*.ts` suite) → `npm run build` → `npm run cli:sea` → `npm run desktop:bundle` → `electron-builder --publish always` into a draft release. A final job adds download notes and publishes the release (a manual run leaves it as a draft). electron-updater ignores drafts, so nobody is offered a release that's missing a platform.
 - electron-builder targets: NSIS `.exe` (Windows), `.dmg` + `.zip` (macOS, arm64), `.AppImage` (Linux). `"identity": null` disables macOS signing; the `afterPack` hook `scripts/adhoc-sign-mac.cjs` ad-hoc signs the whole `.app` so Gatekeeper shows the ordinary "unidentified developer" block (cleared with Open Anyway) instead of "damaged".
 - `.github/workflows/ci.yml` runs on every push (any branch) and pull request, on Ubuntu with Node 20: `npm ci` → `npm run lint` → `npm run build` → `npm run regression` → `verify:export`, `verify:cli`, `verify:adapter` → `npm run desktop:bundle` and `tests/verify_desktop_export.ts`. A second job, `ui`, on Node 22, runs `tests/verify_ui_flow.ts` in the runner's Chrome against a Vite dev server and `tests/verify_desktop_close.ts` under `xvfb-run`, with the Chromium sandbox off (Ubuntu 24.04 blocks it). CI doesn't build installers or publish anything.
 - The website is hosted on Vercel (`vercel.json`), through Vercel's GitHub integration: every push to `main` builds and deploys https://epilepsy-gui.vercel.app, with no workflow in this repo and without waiting for CI.

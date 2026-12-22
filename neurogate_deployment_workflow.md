@@ -2,13 +2,13 @@
 
 **Project:** NeuroGate
 **Repo:** github.com/brandonbach44-sudo/Neurogate-Protocol
-**Last updated:** 2026-10-02
+**Last updated:** 2026-12-22
 
 ---
 
 ## Overview
 
-NeuroGate is distributed only as a desktop app (with the CLI bundled inside) through GitHub Releases. All processing happens on the user's computer, so there's no server to run and no per-user compute cost.
+NeuroGate is distributed as a desktop app (with the CLI bundled inside) through GitHub Releases, and the project website also runs a browser version. All processing happens on the user's computer, so there's no server to run and no per-user compute cost.
 
 ```
 git tag vX.Y.Z → release.yml (Windows, macOS, Linux runners)
@@ -20,7 +20,7 @@ git tag vX.Y.Z → release.yml (Windows, macOS, Linux runners)
                          └─ latest*.yml                     (read by the in-app update check)
 ```
 
-Download page: <https://github.com/brandonbach44-sudo/Neurogate-Protocol/releases/latest>
+Download page: <https://epilepsy-gui.vercel.app/download> (installers are on <https://github.com/brandonbach44-sudo/Neurogate-Protocol/releases/latest>)
 
 ---
 
@@ -54,7 +54,7 @@ Download page: <https://github.com/brandonbach44-sudo/Neurogate-Protocol/release
    - **build** (matrix: `windows-latest`, `macos-latest`, `ubuntu-latest`, Node 20):
      1. Fail if the tag isn't `v` + `package.json` version (electron-builder names the release from `package.json`, not the tag).
      2. `npm ci`
-     3. `npm run regression` (must pass, or nothing ships): `tests/regression.ts`, `tests/regression_deidentify.ts`, `tests/regression_flywheel.ts`, `tests/regression_generalization.ts`, `tests/regression_pet.ts`, `tests/regression_edf_annotations.ts`, `tests/regression_docs.ts`. The last one fails if a version in `src/docVersions.ts` doesn't match its `public/docs/*.md` document's `| **Version** |` row, so a document version bump must update `src/docVersions.ts` too.
+     3. `npm run regression` (must pass, or nothing ships): every `tests/regression*.ts` suite. `tests/regression_docs.ts` fails if a document's PDF is out of date (`npm run docs:pdf` rebuilds them) or if a version in `src/docVersions.ts` doesn't match its `public/docs/*.md` document's `| **Version** |` row, so a document version bump must update `src/docVersions.ts` too.
      4. `npm run build` (frontend)
      5. `npm run cli:sea` (standalone CLI binary for that OS)
      6. `npm run desktop:bundle` (`electron/desktop-export.cjs`)

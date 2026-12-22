@@ -3,13 +3,13 @@
 | Field | Value |
 |---|---|
 | **Document ID** | SOP-BIDS-001 |
-| **Version** | 3.9 |
-| **Effective Date** | 2026-11-06 |
+| **Version** | 3.10 |
+| **Effective Date** | 2026-12-22 |
 | **Author** | Brandon Bach |
 | **Advisor** | Nishant Sinha |
-| **Status** | Draft, Pending Advisor Review |
-| **Parent Document** | GOV-001 Regulatory and Governance Framework v2.9 |
-| **Related Documents** | SOP-GUI-001 v3.8 |
+| **Status** | Approved |
+| **Parent Document** | GOV-001 Regulatory and Governance Framework v2.10 |
+| **Related Documents** | SOP-GUI-001 v3.9 |
 
 ---
 
@@ -19,7 +19,7 @@ This Standard Operating Procedure defines a standardized data structure for orga
 
 The SOP separates two kinds of statement. Requirements on the **site** (convert DICOM, deface structural MRI, supply complete sidecars and electrode tables, keep the subject key) apply whether or not a tool is used. Statements about **NeuroGate** describe only what the application actually does, produces, checks, or de-identifies. Where NeuroGate does not check or produce something, this document says so, and the item remains the site's responsibility.
 
-This version aligns every statement about NeuroGate with the application's verified behavior, adds positron emission tomography (PET) as a supported modality, and documents the Single session structure preset. All output from the tool follows the structure documented here.
+All output from the tool follows the structure documented here.
 
 ---
 
@@ -179,7 +179,7 @@ The tool assigns the following BIDS entities automatically to keep filenames uni
 | `part-mag` / `part-phase` | Distinguishes magnitude and phase images of a single acquisition | 5.3.2 |
 | `sbref` (suffix) | Single-band reference volume from a multiband acquisition | 5.3.4 |
 
-A name collision that survives all of these rules is resolved by renaming the later file `…_dup-N`, and validation reports it as an error that must be resolved before export (Section 13.1). The tool does not fill in `IntendedFor` (Section 6.1.5).
+A name collision that survives all of these rules is resolved by renaming the later file `…_dup-N`, and validation reports it as an error that must be resolved before export (Section 13.1). The tool fills in `IntendedFor` for field maps (Section 6.1.5).
 
 #### 5.3.1 Run Entity for Repeated Acquisitions
 
@@ -414,7 +414,7 @@ Files for each scalp EEG recording (if available):
 | `sub-<ID>_ses-preimplant_task-monitor_eeg.json` | JSON | `eeg/` |
 | `sub-<ID>_ses-preimplant_task-monitor_channels.tsv` | TSV | `eeg/` (see below) |
 
-NeuroGate accepts scalp EEG as EDF or BDF only and tells scalp EEG from iEEG by the channel labels in the EDF header. BrainVision (`.vhdr`, `.eeg`, `.vmrk`) is not supported and must be converted to EDF before import. Every EEG recording is named `task-monitor`, and the label cannot be changed in the tool.
+NeuroGate accepts scalp EEG as EDF or BDF only and tells scalp EEG from iEEG by the channel labels in the EDF header. BrainVision (`.vhdr`, `.eeg`, `.vmrk`) is not supported and must be converted to EDF before import. EEG recordings are named `task-monitor` unless another task is set in the mapping table.
 
 **Table placement.** NeuroGate places electrodes, channels, and events tables beside their recording: in `eeg/` for scalp EEG and in `ieeg/` for iEEG. Each table is matched first to the EEG and iEEG recordings in its own source folder, then to those in the same subject and session; the first of these that holds only one kind of recording decides the folder. A table with no matching recording, or where both kinds are present and nothing closer decides, is placed in `ieeg/`. Keep each table in the same source folder as its recording so it is filed correctly, and check the BIDS path shown in the mapping table.
 
@@ -498,7 +498,7 @@ Accepted iEEG formats:
 
 - `.edf` and `.bdf`: European Data Format
 - `.nwb`: Neurodata Without Borders
-- `.dat` and `.lay`: Persyst format, accepted as the pair. The site must supply both files of each pair. The tool does not check that both are present. On export, the `.lay` file's `File=` line is pointed at the paired `.dat` file's new BIDS name, so the renamed pair stays linked.
+- `.dat` and `.lay`: Persyst format, accepted as the pair. The site must supply both files of each pair; validation warns when one is missing (Section 13.8). On export, the `.lay` file's `File=` line is pointed at the paired `.dat` file's new BIDS name, so the renamed pair stays linked.
 
 Electrodes, channels, and events tables supplied as `.csv` are recognized like their `.tsv` versions; any other `.csv` produces a warning and is exported only when it shares a base name with a data file. Every exported `.csv` is converted to tab-separated `.tsv`: quoted cells, semicolon-separated files (from locales that use a decimal comma), a byte order mark and Windows line endings are handled, and tabs or line breaks inside a cell become spaces.
 
@@ -506,7 +506,7 @@ Electrodes, channels, and events tables supplied as `.csv` are recognized like t
 
 **De-identification note:** Patient identifiers must be removed from all recording headers. NeuroGate de-identifies EDF and BDF headers, EDF+/BDF+ annotations, and Persyst `.lay` files on export (Section 11.1). It does not de-identify NWB files or the Persyst `.dat` file; for these, the site removes identifiers before import, including NWB subject metadata.
 
-**Channel and electrode consistency:** Every intracranial channel listed in `channels.tsv` should have a corresponding entry in `electrodes.tsv` for the same subject and session, per ALCOA+ accuracy requirements (GOV-001 Section 2.2). This is a site responsibility; the tool does not compare the two tables. The tool does warn when a session has an iEEG recording but no `electrodes.tsv` (Section 13.4).
+**Channel and electrode consistency:** Every intracranial channel listed in `channels.tsv` should have a corresponding entry in `electrodes.tsv` for the same subject and session, per ALCOA+ accuracy requirements (GOV-001 Section 2.2). The tool warns when a channel has no matching electrode (Section 13.8) and when a session has an iEEG recording but no `electrodes.tsv` (Section 13.4). Correcting the tables is a site responsibility.
 
 ### 6.3 Session 3: Post-Surgery (ses-postsurgery)
 
@@ -736,7 +736,7 @@ NeuroGate generates `participants.tsv` at the dataset root with a single column,
 
 If the study or a recipient needs demographic or clinical columns (for example `age`, `sex`, `handedness`, `pathology`, `implant_type`), the site adds them to the exported `participants.tsv` after export, and writes the `participants.json` data dictionary that describes them if a recipient needs it.
 
-**PHI warning:** The `participants.tsv` file must not contain direct identifiers. Use age as an integer in years, not a date of birth. Use coded subject IDs only. No names, medical record numbers, or dates of birth are permitted per GOV-001 Section 2.3.
+**PHI warning:** The `participants.tsv` file must not contain direct identifiers. Give age in whole years, not a date of birth, and record any age above 89 as 89. This follows the BIDS recommendation; do not write `89+`. Use coded subject IDs only. No names, medical record numbers, or dates of birth are permitted per GOV-001 Section 2.3.
 
 ### 10.3 sub-<ID>_sessions.tsv
 
@@ -809,13 +809,13 @@ The `CHANGES` file at the dataset root records the version history of the datase
 
 ## 11. De-identification and Defacing Requirements
 
-All 18 HIPAA identifiers must be removed before data leaves the originating institution per GOV-001 Section 2.3. NeuroGate automates part of this on export; the rest is the site's responsibility before importing data into the tool.
+Direct identifiers must be removed, and dates shifted, before data leaves the originating institution per GOV-001 Section 2.3. Shifted dates are not treated as meeting HIPAA Safe Harbor, so the site also confirms its HIPAA basis for sharing (for example Expert Determination, or a limited data set with a data use agreement) before release; see GOV-001 Section 2.3. NeuroGate automates part of this on export; the rest is the site's responsibility before importing data into the tool.
 
 ### 11.1 Automatic De-identification on Export
 
 The tool performs the following automatically on every export, under every structure preset. No user action is required.
 
-**Date shift.** Each subject is given one random shift of between −365 and +365 days (0 is possible). The same shift is applied to that subject's EDF/BDF headers, JSON sidecars, Persyst `.lay` test dates, and `sessions.tsv` `acq_time` values, so relative timing between a subject's recordings is preserved while the absolute calendar dates are removed. The shift value is deliberately not recorded anywhere, including the audit log, so the true dates cannot be recovered from the export or the tool's records.
+**Date shift.** Each subject is given one random shift of 1 to 365 days, earlier or later. The shift is never 0. The same shift is applied to that subject's EDF/BDF headers, JSON sidecars, Persyst `.lay` test dates, and `sessions.tsv` `acq_time` values, so relative timing between a subject's recordings is preserved while the absolute calendar dates are removed. The shift value is deliberately not recorded anywhere, including the audit log, so the true dates cannot be recovered from the export or the tool's records.
 
 **EDF and BDF header cleaning.**
 
@@ -860,7 +860,11 @@ The following are the site's responsibility and cannot be performed by the tool.
 
 **DICOM header stripping.** DICOM-to-NIfTI conversion via dcm2niix should be run with `-b y -ba y` to write an anonymized sidecar, and with a `-f` filename template that never uses `%i` or `%n` (Section 6.1.1). This is the recommended first-line defense and reduces the burden on the tool's automatic sidecar de-identification.
 
-**Facial defacing.** All structural MRI files (T1w, T2w, FLAIR, PDw, T2starw) that could reconstruct facial features must be defaced using pydeface or an equivalent tool. The tool cannot verify defacing was performed. When any T1w, T2w, FLAIR, PDw, or T2*w image is present (including a file the tool has only guessed to be T1w), the desktop application requires a defacing attestation checkbox in the Metadata step, and the command-line interface requires a yes answer to its defacing question, before export. The time the attestation was ticked is recorded.
+**Facial defacing.** All structural MRI files (T1w, T2w, FLAIR, PDw, T2starw) that could reconstruct facial features must be defaced using pydeface or an equivalent tool. The tool cannot verify defacing was performed.
+
+**Undefaced originals.** pydeface writes a new file ending in `_defaced` and leaves the original, which still shows the face, in the same folder. NeuroGate never exports an image that has a defaced copy in the same folder (the same name with `_defaced` at the end or `defaced_` at the start), and no change in the mapping table overrides this. The defaced copy is exported in its place and receives the original's JSON sidecar and gradient tables. This check relies on file names only. An original kept in a different folder, or renamed, is not recognized, so move originals out of the source folder before importing it. Validation warns when only some of a subject's structural images are marked as defaced.
+
+**Attestation.** When any T1w, T2w, FLAIR, PDw, or T2*w image is present (including a file the tool has only guessed to be T1w), the desktop application requires a defacing attestation checkbox in the Metadata step, and the command-line interface requires a yes answer to its defacing question, before export. The time the attestation was ticked is recorded.
 
 Facial defacing is required for the anatomical folders of `ses-preimplant` and `ses-postsurgery` under the Implant sessions preset, and for any anatomical folder under Custom timepoints or Single session. CT scans do not require facial defacing per current standard practice, though sites may choose to deface them as an additional precaution. PET is exempt from defacing and is not covered by the attestation.
 
@@ -908,18 +912,18 @@ NeuroGate automates:
 - File classification (which imaging or electrophysiology modality each file represents)
 - Session assignment (which timepoint or clinical phase each file belongs to)
 - Naming and folder placement following BIDS conventions
-- Assignment of BIDS entities (`run-`, `part-`, `rec-`, `trc-`, `desc-`, the `sbref` suffix, and the fixed task labels)
+- Assignment of BIDS entities (`run-`, `part-`, `rec-`, `trc-`, `desc-`, the `sbref` suffix, and task labels)
 - Routing of scanner-computed derivatives to `derivatives/scanner/`
 - Generation of `dataset_description.json`, `participants.tsv` (participant_id only), and per-subject `sessions.tsv`
 - Automatic de-identification on export (EDF/BDF headers and annotations, Persyst `.lay` files, JSON sidecar fields, and `sessions.tsv` dates)
-- The validation checks listed in Section 13, including PHI checks on file names, sidecar content, and TSV table contents
+- The validation checks listed in Section 13, including PHI checks on file names, sidecar content, TSV table contents, and NIfTI header text
 - An audit log of the session's actions, written with every export as a full log (kept at the site) and a shareable copy
 
 Everything runs on the user's computer; no patient data is uploaded anywhere.
 
 ### 12.2 Distribution
 
-NeuroGate is distributed through GitHub Releases as a desktop application for macOS (Apple Silicon only), Windows, and Linux. Every desktop build bundles a command-line interface (`neurogate <folder>`). Installation instructions are documented in SOP-GUI-001.
+NeuroGate is a desktop application for macOS (Apple Silicon only), Windows, and Linux, downloaded from the project website's Download page (https://epilepsy-gui.vercel.app/download); the installers are published on GitHub Releases. The website also runs a browser version of the tool, which processes data on the user's computer and cannot export files over 500 MB. Every desktop build bundles a command-line interface (`neurogate <folder>`). Installation instructions are documented in SOP-GUI-001.
 
 ### 12.3 Workflow Summary
 
@@ -945,6 +949,7 @@ The following are listed in the mapping table but are not exported:
 - Localizer and scout scans (acquisition aids, not analyzable data)
 - PET attenuation-correction CT and mu-map images (Section 6.1.7)
 - The redundant copy of a series converted twice (see Section 12.5)
+- Undefaced originals that have a defaced copy in the same folder (Section 11.2)
 - Files whose modality the tool has only guessed. An unidentified `.nii.gz` defaults to T1w, marked "Guessed: pick a modality to export", and is not exported until the user picks a modality. One whose NIfTI header shows more than one volume (a series such as fMRI, diffusion or dynamic PET) is not defaulted to T1w and stays Other / Unknown. An unidentified `.nii` stays Other / Unknown. Validation lists a subject's guessed files in one warning (Section 13.1).
 - Files with an unrecognized extension, or that could not be classified (a "Unclassified file" warning)
 - JSON sidecars with no data file of the same base name (an "Orphaned JSON sidecar" warning), and diffusion gradient tables that could not be paired (Section 6.1.2)
@@ -968,7 +973,7 @@ Validation runs before export (Step 5 in the desktop application; automatically 
 ### 13.1 Structural Validation
 
 - **Errors (cannot be dismissed):** a file has no session assigned (not applicable to Single session); a subject has no BIDS ID; two files would get the same name (one was renamed `_dup-N`, Section 5.3); a sidecar that would be exported is not valid JSON, so it cannot be de-identified (Section 11.1)
-- **Warnings:** files whose modality is only a guess and will not be exported (one warning per subject, listing the files); unclassified file (not exported); orphaned JSON sidecar (not exported); duplicate sidecar; diffusion gradient table not matched to an image (Section 6.1.2)
+- **Warnings:** files whose modality is only a guess and will not be exported (one warning per subject, listing the files); unclassified file (not exported); orphaned JSON sidecar (not exported); duplicate sidecar; diffusion gradient table not matched to an image (Section 6.1.2); undefaced originals that will not be exported, and structural images that may not be defaced (one warning each per subject, Section 11.2)
 - **Information:** special characters in a file name; same series present twice (Section 12.5)
 
 The redundant copy of a duplicated series gets no validation message of its own; it is flagged in the mapping table, and the kept copy is reported as "Same series present twice" (Section 13.10).
@@ -1006,7 +1011,7 @@ A warning, which can be dismissed, when an exported PET image has no JSON sideca
 
 ### 13.6 PHI Scanning
 
-File and folder names, the string fields of JSON sidecars, and the cells of exported TSV tables are scanned as described in Section 11.3. PHI pattern matches that indicate direct identifiers are errors that cannot be dismissed; the remaining patterns and keywords are warnings.
+File and folder names, the string fields of JSON sidecars, the cells of exported TSV tables, and NIfTI header text are scanned as described in Section 11.3. PHI pattern matches that indicate direct identifiers are errors that cannot be dismissed; the remaining patterns and keywords are warnings.
 
 ### 13.7 Blocking and Dismissal
 
@@ -1075,14 +1080,15 @@ The tool does not issue a validation message when it routes scanner-computed der
 | 3.7 | October 28, 2026 | Brandon Bach | Section 8.6: files can be removed from the dataset in the mapping table. Header references updated to GOV-001 v2.7 and SOP-GUI-001 v3.6. |
 | 3.8 | November 3, 2026 | Brandon Bach | Sections 4.1 and 4.3: the institution prefix is 2 or more uppercase letters, with no upper limit (previously 2 to 6). Header references updated to GOV-001 v2.8 and SOP-GUI-001 v3.7. |
 | 3.9 | November 6, 2026 | Brandon Bach | Section 13.4: the same filename in several sessions is information unless two copies are the same size. Header references updated to GOV-001 v2.9 and SOP-GUI-001 v3.8. |
+| 3.10 | December 22, 2026 | Brandon Bach | Status set to Approved. Updated for NeuroGate 1.9.1. Sections 11.2, 12.4 and 13.1: undefaced originals with a defaced copy in the same folder are never exported. Corrected statements left over from earlier versions: `IntendedFor` is filled in (5.3), EEG task labels can be changed (6.1.6), and Persyst pairs and channel/electrode names are checked (6.2.2). Sections 12.1 and 13.6: NIfTI header text included in the PHI checks. Section 10.2: ages above 89 are recorded as 89. Section 11: shifted dates are not treated as HIPAA Safe Harbor, and the date shift is never 0. Section 12.2: website download and browser version. Source list updated. |
 
 ---
 
 **Source documents:**
 
-- `docs/capabilities.md` (NeuroGate capability inventory, updated for release 1.3.0)
-- `public/docs/gov-001.md` (GOV-001, currently v2.2)
-- `public/docs/sop-gui.md` (SOP-GUI-001, currently v3.1)
+- GOV-001 Regulatory and Governance Framework
+- SOP-GUI-001 NeuroGate Compliance Tool User Guide
+- NeuroGate capability inventory (`docs/capabilities.md` in the project repository)
 - BIDS Specification: https://bids-specification.readthedocs.io
 - iEEG-BIDS Extension: https://bids-specification.readthedocs.io/en/stable/modality-specific-files/intracranial-electroencephalography.html
 - PET-BIDS: https://bids-specification.readthedocs.io/en/stable/modality-specific-files/positron-emission-tomography.html

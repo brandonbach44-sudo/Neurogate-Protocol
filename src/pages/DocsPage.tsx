@@ -82,8 +82,8 @@ export default function DocsPage() {
           </h1>
           <p className="mt-4 text-sm text-gray-500 leading-relaxed max-w-lg">
             All documentation follows the QMS structure defined in the governance framework.
-            Each SOP includes governance traceability, step-by-step procedures, and a
-            quick-reference guide.
+            Each SOP includes governance traceability and step-by-step procedures. Read a document
+            here, or open it to download a PDF.
           </p>
         </div>
         <div className="flex items-end md:justify-end">
@@ -104,7 +104,7 @@ export default function DocsPage() {
             <div className="flex items-center gap-2 mb-4">
               <span className="text-[10px] font-bold uppercase tracking-widest text-gray-500">GOV-001</span>
               <span className="text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(1,31,91,0.06)', color: '#011F5B' }}>v{documentVersion('GOV-001')}</span>
-              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(234,179,8,0.1)', color: '#a16207' }}>Draft</span>
+              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(34,197,94,0.1)', color: '#16a34a' }}>Approved</span>
             </div>
             <h2 className="text-xl font-bold text-gray-900 mb-2 group-hover:text-[#011F5B] transition-colors">
               Regulatory Governance Framework
@@ -130,8 +130,8 @@ export default function DocsPage() {
         <DocCard
           id="SOP-BIDS-001"
           title="BIDS Data Structure"
-          description="Folder hierarchy, file naming conventions, modality organization (MRI, CT, PET, EEG, iEEG), JSON sidecars, and de-identification requirements for BIDS-compliant neural data."
-          status="Draft"
+          description="Folder hierarchy, file naming conventions, modality organization (MRI, CT, PET, EEG, iEEG), JSON sidecars, and de-identification requirements for BIDS-based neural data."
+          status="Approved"
           version={`v${documentVersion('SOP-BIDS-001')}`}
           to="/docs/sop-bids"
           accent="rgba(109,211,206)"
@@ -145,7 +145,7 @@ export default function DocsPage() {
           id="SOP-GUI-001"
           title="Compliance Tool User Guide"
           description="Complete instructions for the NeuroGate desktop app and CLI: installation and updates, adding files, reviewing auto-detection, metadata, validation, BIDS export, and the audit log."
-          status="Draft"
+          status="Approved"
           version={`v${documentVersion('SOP-GUI-001')}`}
           to="/docs/sop-gui"
           accent="rgba(109,211,206)"

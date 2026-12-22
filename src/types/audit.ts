@@ -28,6 +28,7 @@ export type AuditAction =
   // Detection
   | 'detection-completed'     // Auto-detection engine finished
   // User corrections in mapping table
+  | 'undefaced-originals-excluded' // Originals with a defaced copy beside them were left out of the export
   | 'session-corrected'       // User changed a file's session
   | 'modality-corrected'      // User changed a file's modality
   | 'subject-corrected'       // User changed a file's subject group

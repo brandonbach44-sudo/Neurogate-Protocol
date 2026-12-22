@@ -179,7 +179,7 @@ export default function AboutPage() {
           />
           <PillarCard
             title="Operational SOPs"
-            body="BIDS data structure and the tool user guide. Each SOP is procedural step-by-step, with quick-reference sections for day-to-day use."
+            body="BIDS data structure and the tool user guide. Each SOP gives step-by-step procedures and shows which framework requirements it meets."
             accent={TEAL_TEXT}
             bg="rgba(109,211,206,0.16)"
             icon={
@@ -226,7 +226,7 @@ export default function AboutPage() {
           <Eyebrow>Project status</Eyebrow>
           <h2 className="text-xl font-bold text-gray-900 mt-3 mb-3">Version {APP_VERSION}</h2>
           <p className="text-sm text-gray-500 leading-relaxed">
-            The tool is functional and the documentation is in draft, pending review. NeuroGate is
+            The tool is functional, and the governance framework and SOPs are approved. NeuroGate is
             a standalone tool that any site can use independently, with no requirement to
             coordinate through a central team. It is in active development and intended to be a
             long-lived resource for the neural data sharing community.

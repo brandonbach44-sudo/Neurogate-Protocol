@@ -17,7 +17,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { deidentifyJsonSidecar } from '../src/lib/deidentify/jsonSidecarDeidentifier';
-import { deidentifyEdf, generateSubjectDateShifts } from '../src/lib/deidentify/edfDeidentifier';
+import { deidentifyEdf, generateDateShift, generateSubjectDateShifts } from '../src/lib/deidentify/edfDeidentifier';
 import { deidentifyPersystLay } from '../src/lib/deidentify/persystLayDeidentifier';
 import { buildFileEntries } from '../src/lib/bids/exporter';
 import type { SubjectMetadata, DatasetDescription } from '../src/types/metadata';
@@ -215,11 +215,25 @@ function runSessionsTsvCase() {
 function checkSubjectShiftShape() {
   const groups = ['sub-A', 'sub-B', 'sub-C'];
   const shifts = generateSubjectDateShifts(groups);
-  const inRange = [...shifts.values()].every((v) => v >= -365 && v <= 365);
+  const inRange = [...shifts.values()].every((v) => v >= -365 && v <= 365 && v !== 0);
+  // Every value the generator can return, by stepping Math.random() through
+  // its range: all of -365..365 except 0, which would export true dates.
+  const realRandom = Math.random;
+  const possible = new Set<number>();
+  try {
+    for (let i = 0; i < 7300; i++) {
+      Math.random = () => (i + 0.5) / 7300;
+      possible.add(generateDateShift());
+    }
+  } finally {
+    Math.random = realRandom;
+  }
+  const neverZero = !possible.has(0) && possible.size === 730 && Math.min(...possible) === -365 && Math.max(...possible) === 365;
   return {
     subjectCount: shifts.size,
     hasAllGroups: groups.every((g) => shifts.has(g)),
     allInRange: inRange,
+    neverZero,
   };
 }
 

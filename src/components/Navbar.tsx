@@ -160,7 +160,7 @@ export default function Navbar() {
                     </button>
                   </div>
 
-                  {cliStatus === 'installing' && <p className="text-gray-600">Copying the CLI and updating your PATH...</p>}
+                  {cliStatus === 'installing' && <p className="text-gray-600">Copying the CLI...</p>}
 
                   {cliStatus === 'success' && (
                     <>

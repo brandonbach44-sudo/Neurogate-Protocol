@@ -2,11 +2,11 @@
 
 A desktop tool and governance framework for organizing multi-site neural data into a BIDS-based dataset, ready for sharing through cloud or on-premise data infrastructure toward a learning health system. "Neural data" covers structural and functional MRI, CT, PET, diffusion, perfusion, field maps, scalp EEG and intracranial EEG.
 
-
 **Website:** https://epilepsy-gui.vercel.app hosts these pages and documents and a browser version of the tool. It also processes everything locally, but can't export files over 500 MB; use the desktop app or CLI for those. It redeploys automatically on every push to `main`.
+
 ## Status
 
-Beta, in active development. The tool works; the documentation is a draft pending review.
+Beta, in active development. The tool works, and the governance framework and SOPs are approved.
 
 ## What It Does
 
@@ -23,7 +23,7 @@ The desktop app walks through six steps:
 
 The export layout is NeuroGate's own BIDS-based structure: files follow BIDS naming conventions, but the root layout (`primary/sub-*`, `derivatives/scanner/`) deliberately differs from the official BIDS specification, so the official bids-validator doesn't apply to the dataset as a whole. NeuroGate's own Validate step is the check that must pass.
 
-On export, EDF/BDF headers, EDF+/BDF+ annotations, Persyst `.lay` files, JSON sidecars (at any depth) and `sessions.tsv` dates are de-identified: identifying fields and text are replaced with `X`, and dates are shifted by one random offset per subject. Annotation event text and timestamps are kept. NWB, Persyst `.dat`, NIfTI header text, TSV table contents and image pixels are **not** de-identified (TSV tables are PHI-scanned in Validate, then exported unchanged). Sites convert DICOM to NIfTI and deface structural MRI before using NeuroGate; the tool records a defacing attestation but doesn't deface anything. Uploading the exported folder to the site's data infrastructure is outside the tool.
+On export, EDF/BDF headers, EDF+/BDF+ annotations, Persyst `.lay` files, JSON sidecars (at any depth) and `sessions.tsv` dates are de-identified: identifying fields and text are replaced with `X`, and dates are shifted by one random offset per subject (1 to 365 days, never 0). Shifted dates are not treated as meeting HIPAA Safe Harbor; see GOV-001 Section 2.3 before sharing a dataset. Annotation event text and timestamps are kept. NWB, Persyst `.dat`, NIfTI header text, TSV table contents and image pixels are **not** de-identified (TSV tables and NIfTI header text are PHI-scanned in Validate, then exported unchanged). Sites convert DICOM to NIfTI and deface structural MRI before using NeuroGate; the tool records a defacing attestation but doesn't deface anything. It never exports an image that has a `_defaced` copy in the same folder. Uploading the exported folder to the site's data infrastructure is outside the tool.
 
 The audit log records setup, detection, mapping corrections, metadata, validation and export. Every export writes it twice. The full log (`audit_log_<timestamp>.json`) contains original file and folder names, so keep it at the site and don't share it. The shareable copy (`audit_log_<timestamp>_shareable.json`) replaces those names with the exported BIDS paths and `sub-` IDs and shows the operator as "site"; that's the one to send with a dataset.
 
@@ -138,13 +138,13 @@ Separately, the **CI** workflow (`.github/workflows/ci.yml`) runs on every push 
 
 ## Documentation
 
-User-facing documents live in `public/docs/` and are shown on the app's Documentation page:
+User-facing documents live in `public/docs/` and are shown on the app's Documentation page, each with a PDF download:
 
-- GOV-001 v2.9: Regulatory and Governance Framework
-- SOP-BIDS-001 v3.9: BIDS Data Structure
-- SOP-GUI-001 v3.8: NeuroGate Compliance Tool User Guide
+- GOV-001 v2.10: Regulatory and Governance Framework
+- SOP-BIDS-001 v3.10: BIDS Data Structure
+- SOP-GUI-001 v3.9: NeuroGate Compliance Tool User Guide
 
-The versions shown on the Documentation page come from `src/docVersions.ts`. When you bump a document's version (its `| **Version** |` row), update `src/docVersions.ts` too, or `npm run regression` (and so the release) fails.
+The versions shown on the Documentation page come from `src/docVersions.ts`. When you bump a document's version (its `| **Version** |` row), update `src/docVersions.ts` too, or `npm run regression` (and so the release) fails. After any edit to a document, run `npm run docs:pdf` (needs Google Chrome) to rebuild its PDF; the same check fails if a PDF is out of date.
 
 Internal developer notes:
 

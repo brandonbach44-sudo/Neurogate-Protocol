@@ -13,7 +13,8 @@
 
 import type { DetectionResult } from '../../types/detection';
 import { isExportedPath } from '../bids/bidsNaming';
-import { getEffectiveSession, getEffectiveModality, getEffectiveSubjectGroup } from '../../types/detection';
+import { getEffectiveSession, getEffectiveModality, getEffectiveSubjectGroup, requiresDefacing } from '../../types/detection';
+import { isDefacedImage, stripDefacedMarker } from '../detection/defacedPairs';
 import type { SubjectMetadata } from '../../types/metadata';
 import type { DatasetStructure } from '../../types/sessionStructure';
 import type { ValidationIssue } from '../../types/validation';
@@ -87,6 +88,7 @@ export function validateBidsStructure(
     if (
       !session &&
       !sessionless &&
+      !result.undefacedOriginalOf &&
       modality !== 'other' &&
       modality !== 'localizer' &&
       modality !== 'sidecar-json' &&
@@ -121,7 +123,7 @@ export function validateBidsStructure(
         category: 'bids-structure',
         severity: 'warning',
         title: 'Unclassified file',
-        description: `"${result.fileName}" could not be classified into any BIDS modality. It will be placed in the unclassified/ folder. Review and assign a modality if this is a valid data file, or exclude it if it's not needed.`,
+        description: `"${result.fileName}" could not be classified into any BIDS modality. It will not be exported. If it is a data file you need, go back to the mapping table and pick its modality; otherwise no action is needed.`,
         affectedFiles: [result.relativePath],
         subjectGroup: group,
         dismissable: true,
@@ -209,7 +211,7 @@ export function validateBidsStructure(
   // mapping table said so.
   const guessedByGroup = new Map<string, string[]>();
   for (const result of results) {
-    if (!result.modalityIsGuess || result.userModality) continue;
+    if (!result.modalityIsGuess || result.userModality || result.undefacedOriginalOf) continue;
     const group = getEffectiveSubjectGroup(result);
     guessedByGroup.set(group, [...(guessedByGroup.get(group) ?? []), result.relativePath]);
   }
@@ -226,13 +228,56 @@ export function validateBidsStructure(
     });
   }
 
+  // ── Check: undefaced originals beside their defaced copies ─
+  const byGroup = (files: DetectionResult[]) => {
+    const map = new Map<string, DetectionResult[]>();
+    for (const r of files) {
+      const group = getEffectiveSubjectGroup(r);
+      map.set(group, [...(map.get(group) ?? []), r]);
+    }
+    return map;
+  };
+  for (const [group, files] of byGroup(results.filter(r => r.undefacedOriginalOf))) {
+    const one = files.length === 1;
+    issues.push({
+      id: nextId(),
+      category: 'defacing',
+      severity: 'warning',
+      title: `${files.length} undefaced original${one ? '' : 's'} will not be exported`,
+      description: `${one ? 'This image has' : 'These images have'} a defaced copy in the same folder, so NeuroGate leaves the undefaced original${one ? '' : 's'} out and gives the JSON sidecar to the defaced copy. This can't be changed in the mapping table. If a name is misleading, rename the file in the source folder and add the folder again.`,
+      affectedFiles: files.map(r => r.relativePath),
+      subjectGroup: group,
+      dismissable: true,
+    });
+  }
+
+  // ── Check: some structural images marked defaced, others not ─
+  // Catches what the same-folder rule can't: an original kept in another
+  // folder, or a scan that was missed when the rest were defaced.
+  const structural = byGroup(results.filter(r =>
+    requiresDefacing(r) && isExportedPath(r.bidsPath) && /\.nii(\.gz)?$/i.test(r.fileName)));
+  for (const [group, files] of structural) {
+    const unmarked = files.filter(r => !isDefacedImage(r.fileName));
+    if (unmarked.length === 0 || unmarked.length === files.length) continue;
+    issues.push({
+      id: nextId(),
+      category: 'defacing',
+      severity: 'warning',
+      title: `${unmarked.length} structural image${unmarked.length === 1 ? '' : 's'} may not be defaced`,
+      description: `Some of this subject's structural MRI files have "defaced" in their names and ${unmarked.length === 1 ? 'this one does' : 'these do'} not. Check whether ${unmarked.length === 1 ? 'it was' : 'they were'} missed, or ${unmarked.length === 1 ? 'is an undefaced original' : 'are undefaced originals'} kept in another folder. Remove any that still show a face before you export.`,
+      affectedFiles: unmarked.map(r => r.relativePath),
+      subjectGroup: group,
+      dismissable: true,
+    });
+  }
+
   // ── Check: JSON sidecars should pair with data files ───────
   const jsonSidecars = results.filter(r => getEffectiveModality(r) === 'sidecar-json');
   for (const sidecar of jsonSidecars) {
     const baseName = sidecar.fileName.replace(/\.json$/i, '');
     const hasMatchingData = results.some(r => {
       const rName = r.fileName.replace(/\.[^.]+$/, '').replace(/\.nii$/, '');
-      return rName === baseName && r !== sidecar;
+      return stripDefacedMarker(rName) === stripDefacedMarker(baseName) && r !== sidecar;
     });
 
     if (!hasMatchingData) {
@@ -241,7 +286,7 @@ export function validateBidsStructure(
         category: 'bids-structure',
         severity: 'warning',
         title: 'Orphaned JSON sidecar',
-        description: `"${sidecar.fileName}" appears to be a JSON sidecar file but no matching data file was found with the same base name. Orphaned sidecars will still be included but may not be properly linked.`,
+        description: `"${sidecar.fileName}" appears to be a JSON sidecar file but no matching data file was found with the same base name. It will not be exported. If it belongs to a scan, rename it to match that scan's file name in the source folder and add the folder again.`,
         affectedFiles: [sidecar.relativePath],
         dismissable: true,
       });
@@ -345,6 +390,8 @@ export function validateBidsStructure(
       return imageStem(other.fileName) === m[1];
     });
     if (!twin) continue;
+    // Neither copy is exported, so "one is kept" would be wrong.
+    if (result.undefacedOriginalOf) continue;
 
     const hasSidecar = results.some(
       r => r.fileName.toLowerCase() === `${stem.toLowerCase()}.json`,

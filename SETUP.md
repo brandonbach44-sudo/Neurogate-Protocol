@@ -63,7 +63,7 @@ Both need Node 22 or newer (they use its built-in WebSocket); CI's `ui` job runs
 
 After an intended change to detection, validation or de-identification output, run `npm run regression:update` (it rewrites the `tests/regression.ts`, `tests/regression_deidentify.ts` and `tests/regression_flywheel.ts` snapshots) and review the snapshot diff before committing it.
 
-`tests/regression_docs.ts` checks that each version in `src/docVersions.ts` matches the `| **Version** |` row of its `public/docs/*.md` file. When you bump a document's version, update `src/docVersions.ts` in the same commit.
+`tests/regression_docs.ts` checks that each version in `src/docVersions.ts` matches the `| **Version** |` row of its `public/docs/*.md` file. When you bump a document's version, update `src/docVersions.ts` in the same commit. It also checks that each document's PDF was built from its current text; run `npm run docs:pdf` (needs Google Chrome) after any edit.
 
 All fixtures are synthetic (`demo-data/` or built in memory). Never commit real patient data. `tests/baseline*.ts`, `tests/test_*.ts`, `tests/simulate.ts` and `tests/audit_modality.ts` point at local-only data outside the repo and aren't part of the test suite.
 

@@ -228,6 +228,15 @@ export interface DetectionResult {
   duplicateOf?: string;
 
   /**
+   * Set when a defaced copy of this image sits in the same folder, naming
+   * that copy. This file still shows the face, so it is never exported,
+   * and unlike duplicateOf no user correction overrides that. It stays set
+   * if the defaced copy is later removed from the mapping. See
+   * lib/detection/defacedPairs.ts.
+   */
+  undefacedOriginalOf?: string;
+
+  /**
    * Set when this file is a scanner-computed parameter map rather than a
    * raw acquisition, and names which map it is ("ADC", "FA", "TRACEW").
    *
@@ -322,6 +331,8 @@ export const DEFACING_MODALITIES: readonly Modality[] = [
 export const DEFACING_MODALITY_LABELS = 'T1w, T2w, FLAIR, PDw, T2*w';
 
 export function requiresDefacing(result: DetectionResult): boolean {
+  // An undefaced original is never exported, so there is nothing to attest.
+  if (result.undefacedOriginalOf) return false;
   return DEFACING_MODALITIES.includes(getEffectiveModality(result));
 }
 

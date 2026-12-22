@@ -97,6 +97,16 @@ export function createAuditLogger() {
     );
   }
 
+  /** Records that undefaced originals were found and left out. Nothing is logged when there are none. */
+  function logUndefacedOriginals(count: number) {
+    if (count === 0) return;
+    addEntry('undefaced-originals-excluded',
+      `${count} undefaced original${count === 1 ? '' : 's'} left out of the export (defaced ${count === 1 ? 'copy' : 'copies'} found in the same folder)`,
+      { count },
+      'system',
+    );
+  }
+
   function logSessionCorrected(fileName: string, fromSession: string | null, toSession: string) {
     addEntry('session-corrected',
       `Changed session for "${fileName}": ${fromSession || '(none)'} → ${toSession}`,
@@ -358,6 +368,7 @@ export function createAuditLogger() {
     logStructureChanged,
     logFilesScanned,
     logDetectionCompleted,
+    logUndefacedOriginals,
     logSessionCorrected,
     logModalityCorrected,
     logSubjectCorrected,

@@ -3,18 +3,19 @@
 | Field | Value |
 |---|---|
 | **Document ID** | SOP-GUI-001 |
-| **Version** | 3.8 |
-| **Effective Date** | 2026-11-06 |
+| **Version** | 3.9 |
+| **Effective Date** | 2026-12-22 |
 | **Author** | Brandon Bach |
-| **Status** | Draft, Pending Advisor Review |
-| **Parent Framework** | GOV-001 Regulatory and Governance Framework v2.9 |
-| **Related Documents** | SOP-BIDS-001 v3.9 |
+| **Advisor** | Nishant Sinha |
+| **Status** | Approved |
+| **Parent Framework** | GOV-001 Regulatory and Governance Framework v2.10 |
+| **Related Documents** | SOP-BIDS-001 v3.10 |
 
 ---
 
 ## 1. Purpose
 
-This Standard Operating Procedure explains how to use NeuroGate to organize, check, and export neural data in NeuroGate's BIDS-based structure, which follows Brain Imaging Data Structure (BIDS) naming conventions (SOP-BIDS-001 Section 5). NeuroGate is a desktop application. It classifies imaging and electrophysiology files, assigns BIDS names, scans file and folder names and JSON sidecars for protected health information (PHI) patterns, applies a limited set of de-identification steps on export, and keeps an audit log of the session.
+This Standard Operating Procedure explains how to use NeuroGate to organize, check, and export neural data in NeuroGate's BIDS-based structure, which follows Brain Imaging Data Structure (BIDS) naming conventions (SOP-BIDS-001 Section 5). NeuroGate is a desktop application. It classifies imaging and electrophysiology files, assigns BIDS names, scans file and folder names, JSON sidecars, tables and NIfTI header text for protected health information (PHI) patterns, applies a limited set of de-identification steps on export, and keeps an audit log of the session.
 
 The tool writes a BIDS-based dataset folder to the local computer. Uploading that folder to a data infrastructure is out of scope for this SOP and is handled per each site's own procedures for the platform it has chosen.
 
@@ -76,7 +77,7 @@ Before opening NeuroGate, the following must be complete:
 | Requirement | Details |
 |---|---|
 | DICOM conversion | All imaging files must be NIfTI. Uncompressed `.nii` is accepted and is gzipped to `.nii.gz` on export. DICOM (`.dcm`, `.dicom`, `.ima`) and ECAT PET (`.v`, `.v.gz`) files are flagged with a warning and are not exported. |
-| Defacing | All structural MRI (T1w, T2w, FLAIR, PDw, T2*w) must be defaced. The tool does not deface and cannot verify defacing. An attestation checkbox is required before the workflow can continue when any of these modalities is present. PET is exempt from defacing. |
+| Defacing | All structural MRI (T1w, T2w, FLAIR, PDw, T2*w) must be defaced. The tool does not deface and cannot verify defacing. pydeface leaves the undefaced original beside the new `_defaced` file; move the originals out of the folder first. If one is left behind, NeuroGate exports only the defaced copy (Section 8.3). An attestation checkbox is required before the workflow can continue when any of these modalities is present. PET is exempt from defacing. |
 | Institution prefix | An uppercase code of 2 or more letters used in BIDS subject IDs (for example, PENN, CHOP, HUP). Sites choose their own prefix. |
 | Starting subject number | A whole number of 1 or more for the first subject in this batch. It is padded to at least three digits in the ID. Coordinate with any collaborators sharing the same prefix to avoid ID collisions. |
 | Source data organization | Per-subject folders are recommended. Any folder layout is accepted, but descriptive folder and file names (containing session or modality keywords) improve automatic detection. |
@@ -117,7 +118,7 @@ The builds are not signed with an Apple Developer ID or a Windows code-signing c
 
 **macOS installation:**
 
-1. Download the `.dmg` file from the Releases page
+1. Download the `.dmg` file from the Download page
 2. Double-click the file to mount the disk image
 3. Drag the NeuroGate icon to the Applications folder
 4. Launch NeuroGate from Applications
@@ -125,14 +126,14 @@ The builds are not signed with an Apple Developer ID or a Windows code-signing c
 
 **Windows installation:**
 
-1. Download the `NeuroGate-Setup-<version>.exe` file from the Releases page
+1. Download the `NeuroGate-Setup-<version>.exe` file from the Download page
 2. Double-click to run the installer
 3. If Windows SmartScreen shows "Windows protected your PC", click More info, then Run anyway
 4. Follow the installer prompts, then launch NeuroGate
 
 **Linux installation:**
 
-1. Download the `.AppImage` file from the Releases page
+1. Download the `.AppImage` file from the Download page
 2. Make it executable by running `chmod +x NeuroGate-<version>.AppImage` in a terminal, or by enabling execute permission in the file's properties
 3. Double-click the file to launch, or run it from a terminal
 
@@ -335,6 +336,8 @@ The filter bar shows a count for each filter: **All**, **High**, **Medium**, **L
 
 **Duplicate of `<filename>` (yellow).** The same series was converted twice (a bare name plus dcm2niix's decorated `_<name>_<digits>_<n>` copy in the same folder). The decorated copy, which carries the scanner sidecar, is exported and this copy is not. Setting a modality on this row exports it as well.
 
+**Undefaced original: not exported (red).** A defaced copy of this image (the same name with `_defaced`) is in the same folder. This file still shows the face, so it is never exported, whatever modality, session or subject you set. The defaced copy is exported instead and gets the JSON sidecar and any gradient tables. If the name is misleading and the file is not an undefaced original, rename it in the source folder and add the folder again.
+
 **Derived: `<label>` (blue).** The file is a scanner-computed map (ADC, FA, TRACEW or mIP). It is exported under `derivatives/scanner/` with a `desc-<label>` entity instead of under `primary/`. The Mapping table has no control to move it to `primary/`.
 
 ### 8.4 Correcting Classifications
@@ -349,7 +352,7 @@ The filter bar shows a count for each filter: **All**, **High**, **Medium**, **L
 2. Use **Set session…** or **Set modality…**, then click **Apply**. **Set task…** appears when the selection includes files that carry a task, and applies only to those.
 3. Click **Clear selection** when done
 
-**Removing files:** to leave a file out of the dataset entirely (for example, a duplicate or a scan that should not be shared), click the remove button at the end of its row, or tick several rows and click **Remove N files**. A confirmation dialog appears first; click **Remove** to continue or **Cancel** to keep the files. Ticking **Don't ask again this session** before clicking Remove skips the dialog for later removals. There is no undo; to bring a file back, use **Back to Drop Zone** and add the folder again. A removed file is not exported, and the BIDS names of the remaining files (including run numbers) are recomputed. Removing a data file also removes its JSON sidecar and, for diffusion scans, its `.bval` and `.bvec` files from the same folder. Removing a sidecar or gradient file on its own removes only that file. After a removal, adding the same folder again starts a fresh mapping instead of restoring saved progress.
+**Removing files:** to leave a file out of the dataset entirely (for example, a duplicate or a scan that should not be shared), click the remove button at the end of its row, or tick several rows and click **Remove N files**. A confirmation dialog appears first; click **Remove** to continue or **Cancel** to keep the files. Ticking **Don't ask again this session** before clicking Remove skips the dialog for later removals. There is no undo; to bring a file back, use **Back to Drop Zone** and add the folder again. A removed file is not exported, and the BIDS names of the remaining files (including run numbers) are recomputed. Removing a data file also removes its JSON or TSV sidecar and, for diffusion scans, its `.bval` and `.bvec` files from the same folder. Removing a sidecar or gradient file on its own removes only that file. After a removal, adding the same folder again starts a fresh mapping instead of restoring saved progress.
 
 **Assign in order to timepoints:** with Custom timepoints and two or more rows ticked, this button assigns the ticked rows to the timepoints in the order you ticked them (first ticked to the earliest timepoint, and so on).
 
@@ -404,7 +407,7 @@ When any T1w, T2w, FLAIR, PDw or T2*w image is present (a guessed T1w counts), o
 
 > I confirm that all structural MRI files in this dataset have been defaced or de-identified using an approved defacing tool before being included in this dataset.
 
-When the box is ticked, the screen shows the time it was confirmed. When you tick the box, the audit log gets a "Defacing attestation confirmed" entry with the number of structural MRI files it covers. Unticking it adds "Defacing attestation was unticked". If you go back, change the mapping so a different set of files needs defacing, and return, the attestation is cleared and logged as cleared; tick it again. That entry does not contain the attestation text, and unticking the box is not logged.
+When the box is ticked, the screen shows the time it was confirmed. When you tick the box, the audit log gets a "Defacing attestation confirmed" entry with the number of structural MRI files it covers. Unticking it adds "Defacing attestation was unticked". If you go back, change the mapping so a different set of files needs defacing, and return, the attestation is cleared and logged as cleared; tick it again. The entries do not contain the attestation text.
 
 If no structural MRI is present, the tab says the attestation is not required.
 
@@ -454,7 +457,7 @@ Most errors must be fixed in an earlier step or in the source data:
 - **Implant required file missing:** add the file and start again, or, if the file genuinely does not exist, dismiss the error and record the omission in the site's records.
 - **Sessions out of chronological order (Implant, auto-filled dates):** check the session assignments in Mapping against the site's records.
 - **Duplicate subject ID:** check the Subject column in Mapping.
-- **Two files would get the same name:** the tool renamed one of them `…_dup-N`. Usually the two files are the same scan, or one is in the wrong session or has the wrong modality. Fix the session or modality in Mapping, or remove the extra file from the source folder and start again.
+- **Two files would get the same name:** the tool renamed one of them `…_dup-N`. Usually the two files are the same scan, or one is in the wrong session or has the wrong modality. Fix the session or modality in Mapping, or remove the extra file there.
 - **Sidecar is not valid JSON:** the file cannot be de-identified, so it cannot be exported. Fix or remove the `.json` file in the source folder, then start again.
 
 ### 10.4 The Checks
@@ -463,6 +466,7 @@ Most errors must be fixed in an earlier step or in the source data:
 
 - Errors (cannot be dismissed): no session assigned; subject has no BIDS ID; two files would get the same name (one was renamed `_dup-N`); a sidecar that would be exported is not valid JSON, so it cannot be de-identified
 - Warnings: files whose modality is only a guess and will not be exported (one warning per subject, listing the files); unclassified file (not exported); orphaned JSON sidecar (not exported); duplicate sidecar; unmatched `.bval`/`.bvec`
+- Defacing warnings (one of each per subject): undefaced originals that will not be exported because a defaced copy is in the same folder; structural images that may not be defaced, when some of the subject's structural images have "defaced" in their names and others do not. Check the second kind before you export: it can mean an original kept in another folder.
 - Info: special characters in a name; same series present twice
 - Duplicate-copy files get no message of their own. They are flagged in Mapping.
 
@@ -522,7 +526,7 @@ The Export screen shows the output folder tree, the number of subjects and files
 
 The following is applied to the exported copies on every export. Source files are not modified.
 
-**Date shift.** Each subject gets one random shift between −365 and +365 days (0 is possible), applied to EDF/BDF headers, JSON sidecars, the Persyst `.lay` test date and `sessions.tsv` `acq_time`. The shift value is deliberately not recorded anywhere, including the audit log, so the true dates cannot be recovered.
+**Date shift.** Each subject gets one random shift of 1 to 365 days, earlier or later (never 0), applied to EDF/BDF headers, JSON sidecars, the Persyst `.lay` test date and `sessions.tsv` `acq_time`. The shift value is deliberately not recorded anywhere, including the audit log, so the true dates cannot be recovered. Shifted dates are not treated as meeting HIPAA Safe Harbor; see Section 11.6, step 6.
 
 **EDF/BDF headers:**
 
@@ -571,11 +575,11 @@ Review these file types yourself before the dataset leaves the site. Also skim E
 - Single-band references get the `_sbref` suffix
 - Field maps get `_magnitude1`/`_magnitude2`, `_phasediff`, or `_phase1`/`_phase2`
 - Functional MRI is `task-rest` and scalp EEG and iEEG are `task-monitor`, unless you set another task in Mapping (Section 8.4)
-- electrodes, channels and events tables go beside their recording: `eeg/` for scalp EEG, `ieeg/` for iEEG. A table is matched to an EEG or iEEG recording in the same source folder first, then in the same subject and session; otherwise, or when both kinds are present, it goes in `ieeg/`. Check the BIDS path under each table's name in Mapping. channels and events get `task-monitor`; electrodes gets no task.
+- electrodes, channels and events tables go beside their recording: `eeg/` for scalp EEG, `ieeg/` for iEEG. A table is matched to an EEG or iEEG recording in the same source folder first, then in the same subject and session; otherwise, or when both kinds are present, it goes in `ieeg/`. Check the BIDS path under each table's name in Mapping. channels and events follow their recording's task (Section 8.4); electrodes gets no task.
 - A name collision that survives all of the above is renamed `…_dup-N`, and Validate shows it as an error that must be fixed before export (Section 10.3)
 - Field-map sidecars get `IntendedFor`, listing every EPI image (func, dwi, perf) exported in the same session. A field map meant for only some of those scans has to be edited after export.
 
-Not exported: localizer and scout scans, PET attenuation CT and mu-maps, unclassified files, guessed files, and redundant duplicate copies.
+Not exported: localizer and scout scans, PET attenuation CT and mu-maps, unclassified files, guessed files, redundant duplicate copies, and undefaced originals that have a defaced copy.
 
 ### 11.3 Output Layout
 
@@ -646,9 +650,10 @@ The project website (https://epilepsy-gui.vercel.app) runs the same tool in a we
 1. **Verify the folder structure.** Open the export folder and confirm the hierarchy matches expectations.
 2. **Review what is not de-identified** (Section 11.1), especially TSV tables, NWB and Persyst `.dat` files, and skim EDF annotations and `.lay` comments.
 3. **Keep the full audit log at the site.** It contains original file and folder names (Section 12.4). Remove it from the export folder before the dataset is shared, and store it with the site's study records. If the recipient wants an audit record, send the `_shareable.json` copy.
-4. **Add site files if needed.** Demographic columns in `participants.tsv`, and `participants.json`, `README` or `CHANGES`, are added by the site after export if a recipient needs them (SOP-BIDS-001 Section 10).
+4. **Add site files if needed.** Demographic columns in `participants.tsv`, and `participants.json`, `README` or `CHANGES`, are added by the site after export if a recipient needs them (SOP-BIDS-001 Section 10). Give ages in whole years, with any age above 89 recorded as 89.
 5. **Record who ran the session** in the site's records. The audit log records only "user" (and the shareable copy shows the operator as "site").
-6. **Upload to the chosen data infrastructure.** Follow the site's own procedure. Upload is out of scope for this SOP.
+6. **Confirm the HIPAA basis for sharing.** The exported dates are shifted, not removed. Confirm with the site's privacy office that the dataset can be shared, for example under Expert Determination or as a limited data set with a data use agreement, and record it (GOV-001 Section 2.3).
+7. **Upload to the chosen data infrastructure.** Follow the site's own procedure. Upload is out of scope for this SOP.
 
 ---
 
@@ -680,7 +685,7 @@ Each entry records:
 Events recorded:
 
 - **Setup:** structure selected; structure changed (old and new structure); files scanned; session restored
-- **Detection:** detection completed (counts)
+- **Detection:** detection completed (counts); the number of undefaced originals left out, if any
 - **Mapping:** session, modality, subject and task corrections (old value and new value); bulk applies (count of files); each removed file (by original name)
 - **Metadata** (written when you leave Metadata; after going back, only values that changed are written again): institution configured; subject sessions; dataset description
 - **Defacing attestation** (written when it changes): ticked, unticked, or cleared because the structural MRI files changed
@@ -794,7 +799,7 @@ Differences from the desktop app:
 | Issue | Likely Cause | Resolution |
 |---|---|---|
 | macOS says NeuroGate can't be opened | The app is not signed with an Apple Developer ID | System Settings → Privacy & Security → Open Anyway |
-| No macOS download for an Intel Mac | Only Apple Silicon is built | Use a Windows or Linux computer, or an Apple Silicon Mac |
+| No macOS download for an Intel Mac | Only Apple Silicon is built | Use the browser version on the project website (Section 11.5), or a Windows, Linux or Apple Silicon computer |
 | Windows shows "Windows protected your PC" | The installer is not code-signed | Click More info, then Run anyway |
 | Linux AppImage does nothing when opened | The file is not executable | Run `chmod +x NeuroGate-<version>.AppImage` |
 | No update prompt appears | The check failed silently (for example, offline), or you have the latest version | Compare the footer version with the Releases page and download manually if needed |
@@ -803,16 +808,16 @@ Differences from the desktop app:
 | A file does not appear or is Other / Unknown | The extension is not recognized, or the file is DICOM or ECAT | Check Section 7.2. Convert DICOM and ECAT to NIfTI first. |
 | Most files are Low or Needs Review | Source names and folders carry little information | Organize files into subject and session folders, or use bulk edits in Mapping |
 | A file shows "Guessed: pick a modality to export" | No signal identified the scan | Choose the correct modality. Guessed files are not exported otherwise. |
-| A file you expected is missing from the export | It was guessed, unclassified, a duplicate copy, a localizer, an attenuation CT, or (browser only) over 500 MB | Check its badge and modality in Mapping, and the guessed-files warning in Validate |
+| A file you expected is missing from the export | It was guessed, unclassified, a duplicate copy, an undefaced original, a localizer, an attenuation CT, or (browser only) over 500 MB | Check its badge and modality in Mapping, and the guessed-files warning in Validate |
 | A subject or session is missing from `participants.tsv` or `sessions.tsv` | None of its files were exported (for example, all guessed) | Pick modalities for its files in Mapping |
-| Validate says two files would get the same name | One file was renamed `_dup-N` | Fix the session or modality in Mapping, or remove the extra file (Section 10.3) |
+| Validate says two files would get the same name | One file was renamed `_dup-N` | Fix the session or modality, or remove the extra file, in Mapping (Section 10.3) |
 | Validate says a sidecar is not valid JSON | The `.json` file is damaged or is not a JSON object | Fix or remove it in the source folder, then start again |
 | PHI warning in a TSV table | A name, date or number in an electrodes, channels or events table | Edit the table outside the tool, then start again. Tables are exported unchanged. |
 | `XXXX` in EDF annotations or `.lay` comments | Identifying text was redacted on export | Expected. Event text and timestamps are kept. |
 | "Fix N Errors to Continue" on Validate | Undismissed errors remain | Expand each error. Most must be fixed in Mapping or in the source data (Section 10.3). |
 | Validate shows "no session assigned" | Mapping let you continue with files that have no session | Back to Metadata, Back to Mapping, assign sessions, then continue (Metadata entries are kept) |
 | Metadata won't continue | A required field or the attestation is missing | Read the "Please complete the following" list and visit each incomplete tab |
-| Metadata entries disappeared | You clicked Back to Drop Zone or Change structure, or reloaded the app | Re-enter them (Section 5.1) |
+| Metadata entries disappeared | You clicked Back to Drop Zone or Change structure | Re-enter them (Section 5.1). After a reload, add the same folder again to restore them (Section 7.4). |
 | Dismissed issues came back | Re-run Checks, or Back to Validation from Export | Dismiss them again |
 | Wrong structure chosen | Chosen in Step 1 | Click Change structure on Drop Files or Mapping (Section 6.5) |
 | PHI error in a file or folder name | The source name contains an identifier | Rename it outside the tool, then start again |
@@ -824,7 +829,7 @@ Differences from the desktop app:
 
 ### 16.1 Reporting Issues
 
-If an issue is not resolved by this section, contact the project lead with:
+If an issue is not resolved by this section, contact the project lead, Brandon Bach (brandon.bach44@gmail.com), with:
 
 - The NeuroGate version (footer of the Home, Documentation, Pre-Processing or About page)
 - The operating system and version
@@ -852,3 +857,4 @@ Do not send the full audit log or screenshots of the Mapping table outside the s
 | 3.6 | October 28, 2026 | Brandon Bach | Updated for NeuroGate 1.8.0. Section 8.4: files can be removed from the mapping (per-row button and Remove N files), with no undo; paired sidecars are not removed automatically; saved progress no longer restores after a removal. Sections 8.4 and 12.2: each removed file is logged. Section 12.4: removed files are replaced by `file-N` in the shareable audit log. Header references updated to GOV-001 v2.7 and SOP-BIDS-001 v3.7. |
 | 3.7 | November 3, 2026 | Brandon Bach | Updated for NeuroGate 1.9.0. Sections 4.2 and 9.1: the institution prefix is 2 or more uppercase letters, with no upper limit (previously 2 to 6). Header references updated to GOV-001 v2.8 and SOP-BIDS-001 v3.8. |
 | 3.8 | November 6, 2026 | Brandon Bach | Updated for NeuroGate 1.9.0. Section 8.4: removing a data file also removes its sidecar and gradient files; a confirmation dialog appears before removal. Sections 10.4 and 13.3: the same filename in several sessions is information, or a warning when two copies are the same size. Header references updated to GOV-001 v2.9 and SOP-BIDS-001 v3.9. |
+| 3.9 | December 22, 2026 | Brandon Bach | Status set to Approved. Updated for NeuroGate 1.9.1. Sections 4.2, 8.3, 10.4, 11.2 and 12.2: undefaced originals with a defaced copy in the same folder are never exported. Corrected statements left over from earlier versions: unticking the attestation is logged (9.4), extra files can be removed in Mapping (10.3), channels and events tables follow their recording's task (11.2), and Metadata entries return after a reload (16). Sections 11.1 and 11.6: the date shift is never 0, ages above 89 are recorded as 89, and the HIPAA basis for sharing is confirmed before upload. Section 4.4: install steps point to the Download page. |

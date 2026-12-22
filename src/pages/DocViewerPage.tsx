@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { documentVersion, type DocumentId } from '../docVersions';
 
 /* ─── Document metadata lookup ──────────────────────────────── */
-const DOC_META: Record<string, { title: string; id: string; file: string }> = {
+const DOC_META: Record<string, { title: string; id: DocumentId; file: string }> = {
   'gov-001': {
     title: 'Regulatory Governance Framework',
     id: 'GOV-001',
@@ -184,6 +185,14 @@ export default function DocViewerPage() {
           <polyline points="9 18 15 12 9 6" />
         </svg>
         <span className="text-gray-600">{meta.id}</span>
+        <a
+          href={meta.file.replace(/\.md$/, '.pdf')}
+          download={`${meta.id}_v${documentVersion(meta.id)}.pdf`}
+          className="btn-cta no-underline ml-auto inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold"
+          style={{ backgroundColor: '#011F5B', color: '#ffffff' }}
+        >
+          Download PDF
+        </a>
       </div>
 
       {/* Loading state */}

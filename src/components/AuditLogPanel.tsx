@@ -10,6 +10,7 @@ const ACTION_LABELS: Record<string, string> = {
   'session-restored': 'Progress Restored',
   'audit-log-restored': 'Log Restored',
   'detection-completed': 'Detection Complete',
+  'undefaced-originals-excluded': 'Undefaced Originals Left Out',
   'session-corrected': 'Session Corrected',
   'modality-corrected': 'Modality Corrected',
   'subject-corrected': 'Subject Corrected',
@@ -17,6 +18,7 @@ const ACTION_LABELS: Record<string, string> = {
   'bulk-modality-applied': 'Bulk Modality',
   'task-corrected': 'Task Corrected',
   'bulk-task-applied': 'Bulk Task',
+  'file-removed': 'File Removed',
   'institution-configured': 'Institution Config',
   'subject-metadata-entered': 'Subject Metadata',
   'dataset-description-entered': 'Dataset Description',
@@ -109,7 +111,7 @@ export default function AuditLogPanel({ isOpen, onClose }: AuditLogPanelProps) {
         <div className="flex-1 overflow-y-auto">
           {entries.length === 0 ? (
             <div className="text-center py-12 text-gray-500 text-sm">
-              No audit entries yet. Actions will be logged as you progress through the wizard.
+              No audit entries yet. Actions will be logged as you progress through the steps.
             </div>
           ) : (
             <div className="divide-y divide-gray-100">

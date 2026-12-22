@@ -332,7 +332,7 @@ export default function HomePage() {
             <StepCard
               number="3"
               title="Review auto-detection"
-              description="NeuroGate reads file names, folders, JSON sidecars and EDF headers to sort every file by subject, session and modality. Correct anything it gets wrong."
+              description="NeuroGate reads file names, folders, JSON sidecars, and EDF and NIfTI headers to sort every file by subject, session and modality. Correct anything it gets wrong."
               icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F6E56" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>}
             />
             <StepCard
@@ -344,13 +344,13 @@ export default function HomePage() {
             <StepCard
               number="5"
               title="Validate compliance"
-              description="Checks BIDS naming and structure, scans file names and sidecars for PHI, and flags missing files and cross-session problems."
+              description="Checks BIDS naming and structure, scans names, sidecars, tables and NIfTI headers for PHI, and flags missing files and cross-session problems."
               icon={<ShieldIcon size={18} color="#0F6E56" />}
             />
             <StepCard
               number="6"
               title="Export BIDS dataset"
-              description="Write the BIDS dataset to a folder, with EDF headers, JSON sidecars and session dates de-identified, plus an audit log for your records."
+              description="Write the BIDS-based dataset, with EDF headers, JSON sidecars and session dates de-identified, plus a full audit log for your site and a copy you can share."
               icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F6E56" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>}
             />
           </div>
@@ -438,8 +438,9 @@ export default function HomePage() {
               <h3 className="text-base font-semibold text-gray-900 mb-2">Audit trail</h3>
               <p className="text-sm text-gray-500 leading-relaxed">
                 Your structure choice, every correction, the metadata steps and the export are
-                logged with timestamps and before/after values. The audit log is saved next to
-                your export. It records original file names, so keep it at your site.
+                logged with timestamps and before/after values. Every export
+                saves two copies: a full log with original file names, which stays at your site, and
+                a shareable copy with those names replaced.
               </p>
               <div className="mt-5 flex items-center gap-3 text-xs text-gray-500">
                 <span className="flex items-center gap-1">

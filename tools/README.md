@@ -3,7 +3,7 @@
 Before using the GUI to organize your data into BIDS format, your raw imaging files need two pre-processing steps:
 
 1. **DICOM to NIfTI conversion** (dcm2niix) - Converts raw DICOM files from the scanner into NIfTI format (.nii.gz), which is the standard format required by BIDS.
-2. **Defacing** (pydeface) - Removes facial features from structural MRI scans (T1w, T2w, FLAIR) to protect patient privacy per HIPAA requirements.
+2. **Defacing** (pydeface) - Removes facial features from structural MRI scans (T1w, T2w, FLAIR, PDw, T2*w) to protect patient privacy per HIPAA requirements.
 
 This folder contains install scripts and usage guides for both tools.
 
@@ -36,28 +36,28 @@ Use `dcm2niix` directly to convert your DICOM folders:
 
 ```bash
 # Convert a single subject's DICOM folder to compressed NIfTI with JSON sidecars
-dcm2niix -z y -b y -ba y -o /path/to/output /path/to/dicom/folder
+dcm2niix -z y -b y -ba y -f %p_%s -o /path/to/output /path/to/dicom/folder
 ```
 
 Flag reference:
 - `-z y` compresses output to .nii.gz
 - `-b y` generates BIDS JSON sidecars
 - `-ba y` anonymizes the sidecar (strips patient info)
+- `-f %p_%s` names files by protocol and series number; never use `%i` or `%n`, which write the patient's ID or name into the filename
 - `-o` sets the output directory
 
 For more options, run `dcm2niix --help` or see the [dcm2niix docs](https://github.com/rordenlab/dcm2niix).
 
 ### 3. Deface structural MRIs
 
-Use `pydeface` directly on any T1w, T2w, or FLAIR NIfTI files:
+Use `pydeface` directly on any T1w, T2w, FLAIR, PDw or T2*w NIfTI files:
 
 ```bash
-# Deface a structural MRI (overwrites the original by default)
+# Writes /path/to/T1w_defaced.nii.gz. The original is NOT changed.
 pydeface /path/to/T1w.nii.gz
-
-# Deface and save to a new file (keeps the original)
-pydeface /path/to/T1w.nii.gz --outfile /path/to/T1w_defaced.nii.gz
 ```
+
+The original stays in the folder and still shows the face. Once you have checked the defaced file, move the original out of the folder you will add to NeuroGate. If one is left behind, NeuroGate exports only the `_defaced` copy, but it recognizes originals by name and only in the same folder.
 
 Always visually inspect the defaced output to confirm facial features are removed and brain tissue is intact.
 
@@ -84,13 +84,13 @@ Key features:
 
 ### pydeface
 
-pydeface removes facial features from structural MRI scans by masking the face region. This is required for any T1w, T2w, or FLAIR images to comply with HIPAA before sharing data.
+pydeface removes facial features from structural MRI scans by masking the face region. This is required for any T1w, T2w, FLAIR, PDw or T2*w images to comply with HIPAA before sharing data.
 
 - **Repository:** https://github.com/poldracklab/pydeface
 - **Documentation:** https://github.com/poldracklab/pydeface/blob/master/README.rst
 
 Key features:
-- Works on T1w, T2w, and FLAIR NIfTI files
+- Works on structural NIfTI files
 - Preserves brain tissue while removing facial features
 - Outputs defaced files that can be visually verified
 

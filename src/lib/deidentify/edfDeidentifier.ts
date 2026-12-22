@@ -47,8 +47,7 @@
 export interface EdfDeidentifyOptions {
   /**
    * Days to shift every date in the file (positive = forward, negative = backward).
-   * Should be randomly generated per subject and recorded in the audit log.
-   * Recommended range: -365 to +365.
+   * Randomly generated per subject (generateDateShift) and never recorded.
    */
   dateShiftDays: number;
   /**
@@ -411,13 +410,15 @@ export async function deidentifyEdf(
 
 /**
  * Generate a random date shift (in days) for a subject.
- * Range: -365 to +365 days (one year in either direction).
+ * Range: 1 to 365 days in either direction. Never 0, which would export
+ * the subject's true dates.
  *
- * The shift is derived from Math.random(), so it is not reproducible.
- * Record it in the audit log immediately -- it cannot be recovered later.
+ * The value is deliberately not recorded anywhere, so true dates can't be
+ * recovered from the export or the audit log.
  */
 export function generateDateShift(): number {
-  return Math.floor(Math.random() * 731) - 365; // [-365, +365]
+  const n = Math.floor(Math.random() * 730) - 365; // [-365, 364]
+  return n < 0 ? n : n + 1; // skip 0: [-365, -1] or [1, 365]
 }
 
 /**

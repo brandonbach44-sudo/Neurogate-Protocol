@@ -18,6 +18,7 @@
 import type { DetectionResult } from '../../types/detection';
 import { getEffectiveModality } from '../../types/detection';
 import { getSidecarBaseName } from '../detection/sidecarReader';
+import { stripDefacedMarker } from '../detection/defacedPairs';
 
 const GRADIENT_TABLE = /\.(bval|bvec)$/i;
 
@@ -34,7 +35,7 @@ function folderOf(relativePath: string): string {
 }
 
 function pairKey(r: DetectionResult): string {
-  return `${folderOf(r.relativePath)}/${getSidecarBaseName(r.fileName)}`;
+  return `${folderOf(r.relativePath)}/${stripDefacedMarker(getSidecarBaseName(r.fileName))}`;
 }
 
 export interface RemoveResultsOutput {
@@ -55,11 +56,13 @@ export function removeResults(
   const selected = new Set(indices.filter(i => i >= 0 && i < results.length));
   if (selected.size === 0) return { kept: results, removed: [] };
 
-  // Pair keys of the selected data files (not of selected companions).
+  // Pair keys of the selected data files (not of selected companions). An
+  // undefaced original brings nothing along: its sidecar goes with the
+  // defaced copy.
   const dataKeys = new Set<string>();
   for (const i of selected) {
     const r = results[i];
-    if (!isCompanionFile(r)) dataKeys.add(pairKey(r));
+    if (!isCompanionFile(r) && !r.undefacedOriginalOf) dataKeys.add(pairKey(r));
   }
 
   const kept: DetectionResult[] = [];

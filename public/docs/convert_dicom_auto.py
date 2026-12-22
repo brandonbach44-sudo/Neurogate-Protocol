@@ -329,8 +329,8 @@ def main() -> None:
     if props["is_7t"]:
         print(
             "\n  NOTE (7T): Field maps are strongly recommended at 7T due to higher\n"
-            "  B0 inhomogeneity. Ensure fmap/ series are also converted and included\n"
-            "  in IntendedFor fields of the field map JSON sidecar."
+            "  B0 inhomogeneity. Convert the field-map series too; NeuroGate fills in\n"
+            "  IntendedFor when it exports the dataset."
         )
     if props["is_philips"] and props["is_fmri"]:
         print(
@@ -389,8 +389,9 @@ def main() -> None:
         "\n=== Conversion complete ===\n"
         "Next steps:\n"
         "  1. Visually QA the NIfTI volumes (FSLeyes, ITK-SNAP, or mrview)\n"
-        "  2. Run pydeface on all T1w / T2w / FLAIR anatomical images\n"
-        "  3. Open the NeuroGate Tool for BIDS compliance validation\n"
+        "  2. Run pydeface on all T1w / T2w / FLAIR / PDw / T2*w images, then move\n"
+        "     the undefaced originals out of the folder\n"
+        "  3. Open NeuroGate to organize, check and export the dataset\n"
     )
 
 

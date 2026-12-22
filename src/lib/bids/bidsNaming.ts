@@ -31,6 +31,7 @@ import {
   sanitizeTaskLabel,
 } from '../../types/detection';
 import type { DatasetStructure } from '../../types/sessionStructure';
+import { isDefacedStem, stripDefacedMarker } from '../detection/defacedPairs';
 
 /**
  * Root of the derivatives tree, for data the scanner computed rather than
@@ -136,9 +137,15 @@ function exportExtension(fileName: string): string {
  * Base name shared by a scan and its companions. dcm2niix names a scan,
  * its JSON sidecar, and its .bval / .bvec identically apart from the
  * extension, so stripping the extension yields the join key.
- * Mirrors getSidecarBaseName() in lib/detection/sidecarReader.ts.
+ * Mirrors getSidecarBaseName() in lib/detection/sidecarReader.ts, except
+ * that a "defaced" marker is dropped: T1w_defaced.nii.gz is the same
+ * acquisition as T1w and takes T1w.json.
  */
 function baseName(fileName: string): string {
+  return stripDefacedMarker(rawBaseName(fileName));
+}
+
+function rawBaseName(fileName: string): string {
   const lower = fileName.toLowerCase();
   if (lower.endsWith('.nii.gz')) return fileName.slice(0, -7);
   const dot = fileName.lastIndexOf('.');
@@ -294,7 +301,8 @@ function gradientMatchesByBaseName(results: DetectionResult[], grad: DetectionRe
     r !== grad &&
     /\.nii(\.gz)?$/i.test(r.fileName) &&
     sameAcquisitionFiles(r, grad) &&
-    !r.duplicateOf,
+    !r.duplicateOf &&
+    !r.undefacedOriginalOf,
   );
 }
 
@@ -314,7 +322,8 @@ function pairGradientTables(results: DetectionResult[]): Map<number, number> {
       /\.nii(\.gz)?$/i.test(r.fileName) &&
       getEffectiveModality(r) === 'dwi' &&
       !r.derivedLabel &&
-      !r.duplicateOf,
+      !r.duplicateOf &&
+      !r.undefacedOriginalOf,
     );
 
   results.forEach((g, gi) => {
@@ -723,7 +732,11 @@ function findSidecarPartner(
     if (l.endsWith('.edf') || l.endsWith('.bdf') || l.endsWith('.nwb')) return 1;
     return 2;
   };
-  candidates.sort((a, b) => score(a.fileName) - score(b.fileName));
+  // An undefaced original is never exported: its sidecar belongs with the
+  // defaced copy, so the original is only a last resort.
+  candidates.sort((a, b) =>
+    Number(Boolean(a.undefacedOriginalOf)) - Number(Boolean(b.undefacedOriginalOf)) ||
+    score(a.fileName) - score(b.fileName));
   return candidates[0];
 }
 
@@ -804,6 +817,7 @@ export function computeBidsNames(
     // it overrides here too.
     if (r.modalityIsGuess && !r.userModality) return;
     if (r.duplicateOf && !r.userModality) return;
+    if (r.undefacedOriginalOf) return;
     // A paired gradient table inherits its image's name below, so it must
     // not be numbered as an acquisition in its own right.
     if (gradientPairing.has(i)) return;
@@ -903,6 +917,14 @@ export function computeBidsNames(
       r.bidsPath = `unclassified/${r.fileName}`;
       return;
     }
+    // A face-bearing original whose defaced copy is in the same folder.
+    // Deliberately not overridable: no correction in the mapping table can
+    // put an undefaced image into the export.
+    if (r.undefacedOriginalOf) {
+      r.bidsFilename = r.fileName;
+      r.bidsPath = `unclassified/${r.fileName}`;
+      return;
+    }
     // The redundant copy of a series that was converted twice. Exporting
     // both would give them separate run- entities and assert two
     // acquisitions where the scanner produced one, double-counting the
@@ -982,10 +1004,17 @@ export function computeBidsNames(
     const modality = getEffectiveModality(r);
     if (modality !== 'sidecar-json' && modality !== 'sidecar-tsv') return;
 
+    // With both T1w.json and T1w_defaced.json present, the defaced image
+    // uses its own; the other described the original and is left out.
+    const superseded = !isDefacedStem(rawBaseName(r.fileName)) && out.some((o, oi) =>
+      oi !== i &&
+      getEffectiveModality(o) === modality &&
+      isDefacedStem(rawBaseName(o.fileName)) &&
+      sameAcquisitionFiles(o, r));
     const partner = findSidecarPartner(out, i);
     if (partner) {
       const sidecarExt = modality === 'sidecar-json' ? '.json' : '.tsv';
-      if (isExportedPath(partner.bidsPath)) {
+      if (isExportedPath(partner.bidsPath) && !superseded) {
         // Partner has a real export path; mirror it for the sidecar.
         r.bidsFilename = stripExtension(partner.bidsFilename) + sidecarExt;
         r.bidsPath = partner.bidsPath.replace(/[^/]+$/, r.bidsFilename);

@@ -136,6 +136,7 @@ export async function runNeuroGatePipeline(
     summary.unclassified,
     summary.subjectGroups,
   );
+  audit.logUndefacedOriginals(detectionResults.filter(r => r.undefacedOriginalOf).length);
 
   if (summary.subjectGroups.length === 0) {
     return {

@@ -101,14 +101,17 @@ function TaskInput({ value, placeholder, label, onCommit }: {
  * uncertain. Filtering by confidence buried the handful of genuine
  * decisions among hundreds of files that were already handled properly.
  */
-function needsUserDecision(r: DetectionResult): boolean {
+function needsUserDecision(r: DetectionResult, sessionless: boolean): boolean {
+  // Never exported, whatever is chosen, so there is nothing to decide.
+  if (r.undefacedOriginalOf) return false;
   // A modality that came only from the blind fallback: never exported
   // until a real modality is chosen.
   if (r.modalityIsGuess && !r.userModality) return true;
   // No session and none can be inferred -- the file has nowhere to go.
   // Derived maps and excluded duplicates are not counted: they are
   // resolved, just not in primary/.
-  if (!getEffectiveSession(r) && !r.derivedLabel && !r.duplicateOf) {
+  // In a Single session dataset no file has one, and none is needed.
+  if (!sessionless && !getEffectiveSession(r) && !r.derivedLabel && !r.duplicateOf) {
     const m = getEffectiveModality(r);
     if (m !== 'other' && m !== 'localizer' && m !== 'sidecar-json' && m !== 'sidecar-tsv') return true;
   }
@@ -143,8 +146,8 @@ export default function MappingTable({
   const sessionOptions = useMemo(() => getSessionOptions(structure), [structure]);
 
   const decisionCount = useMemo(
-    () => results.filter(needsUserDecision).length,
-    [results],
+    () => results.filter(r => needsUserDecision(r, structure.presetId === 'single-session')).length,
+    [results, structure.presetId],
   );
 
   // ── Filter results based on confidence filter ─────────────────
@@ -153,10 +156,10 @@ export default function MappingTable({
       .map((_, i) => i)
       .filter(i => {
         if (filterMode === 'all') return true;
-        if (filterMode === 'needs-decision') return needsUserDecision(results[i]);
+        if (filterMode === 'needs-decision') return needsUserDecision(results[i], structure.presetId === 'single-session');
         return results[i].confidence === filterMode;
       });
-  }, [results, filterMode]);
+  }, [results, filterMode, structure.presetId]);
 
   // ── Select all / deselect all ─────────────────────────────────
   const toggleSelectAll = () => {
@@ -544,9 +547,9 @@ export default function MappingTable({
                       Without that, "needs review" and "already handled
                       correctly" look identical.
                     */}
-                    {(result.modalityIsGuess || result.duplicateOf || result.derivedLabel) && (
+                    {(result.modalityIsGuess || result.duplicateOf || result.derivedLabel || result.undefacedOriginalOf) && (
                       <div className="flex flex-wrap gap-1 mt-1">
-                        {result.modalityIsGuess && !result.userModality && (
+                        {result.modalityIsGuess && !result.userModality && !result.undefacedOriginalOf && (
                           <span
                             className="text-xs px-1.5 py-0.5 rounded"
                             style={{ backgroundColor: 'rgba(249,115,22,0.12)', color: '#c2410c' }}
@@ -555,7 +558,16 @@ export default function MappingTable({
                             Guessed: pick a modality to export
                           </span>
                         )}
-                        {result.duplicateOf && !result.userModality && (
+                        {result.undefacedOriginalOf && (
+                          <span
+                            className="text-xs px-1.5 py-0.5 rounded"
+                            style={{ backgroundColor: 'rgba(239,68,68,0.12)', color: '#b91c1c' }}
+                            title={`A defaced copy, "${result.undefacedOriginalOf}", is in the same folder and is exported instead. This original still shows the face, so it is never exported, whatever modality is set here.`}
+                          >
+                            Undefaced original: not exported
+                          </span>
+                        )}
+                        {result.duplicateOf && !result.userModality && !result.undefacedOriginalOf && (
                           <span
                             className="text-xs px-1.5 py-0.5 rounded"
                             style={{ backgroundColor: 'rgba(234,179,8,0.12)', color: '#a16207' }}
@@ -733,8 +745,8 @@ export default function MappingTable({
             </h2>
             <p className="text-sm text-gray-600 mb-4">
               {pendingRemoval.length === 1
-                ? 'This file will be left out of the export. If it is a data file, its JSON sidecar and diffusion gradient tables (.bval, .bvec) are removed with it.'
-                : 'These files will be left out of the export. The JSON sidecars and diffusion gradient tables (.bval, .bvec) of any data files are removed with them.'}
+                ? 'This file will be left out of the export. If it is a data file, its sidecar (.json or .tsv) and diffusion gradient tables (.bval, .bvec) are removed with it.'
+                : 'These files will be left out of the export. The sidecars (.json or .tsv) and diffusion gradient tables (.bval, .bvec) of any data files are removed with them.'}
               {' '}This cannot be undone. To get a file back, go Back to Drop Zone and add the folder again.
             </p>
             <label className="flex items-center gap-2 text-sm text-gray-600 mb-5 cursor-pointer select-none">

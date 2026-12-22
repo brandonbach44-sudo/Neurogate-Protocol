@@ -168,6 +168,7 @@ function ToolPage() {
         sum.unclassified,
         sum.subjectGroups,
       );
+      audit.logUndefacedOriginals(results.filter(r => r.undefacedOriginalOf).length);
     }, 500);
   }, [audit, savedSession, datasetStructure, commitDetectionResults]);
 
@@ -544,7 +545,7 @@ function ToolPage() {
               {[
                 {
                   title: 'Auto-Detection',
-                  desc: 'Reads file names, folders, JSON sidecars and EDF headers to identify sessions, modalities and subjects',
+                  desc: 'Reads file names, folders, JSON sidecars, and EDF and NIfTI headers to identify sessions, modalities and subjects',
                   accent: '#00d4ff',
                 },
                 {

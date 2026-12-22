@@ -37,6 +37,7 @@ import { inferFromNeighbors, getFolderPath } from './neighborInference';
 import { groupIntoSubject } from './subjectGrouping';
 import { buildFolderSessionMap, neighborPropagationReason } from './customSessionNeighborPropagation';
 import { sidecarKey } from './sidecarReader';
+import { findUndefacedOriginals, isDefacedImage, stripDefacedMarker, withoutDefacedMarker } from './defacedPairs';
 import { PET_PATTERN, PET_ONLY_SIDECAR_FIELDS, isPetContextPath, tracerLabel, reconstructionFromName } from './petVocabulary';
 import type { SidecarInfo } from './sidecarReader';
 import { computeBidsNames } from '../bids/bidsNaming';
@@ -76,6 +77,23 @@ function imageStemOf(fileName: string): string | null {
   if (/\.nii$/i.test(fileName)) return fileName.slice(0, -4);
   return null;
 }
+
+/**
+ * The sidecar describing a file: its own, or for a defaced copy without one
+ * (T1w_defaced.nii.gz) the original's (T1w.json), since defacing tools copy
+ * only the image.
+ */
+function sidecarFor(map: Map<string, SidecarInfo> | undefined, file: ScannedFile): SidecarInfo | undefined {
+  if (!map) return undefined;
+  const own = map.get(sidecarKey(file.relativePath));
+  if (own || !isDefacedImage(file.name)) return own;
+  const folder = file.relativePath.slice(0, file.relativePath.lastIndexOf('/') + 1);
+  return map.get(sidecarKey(folder + withoutDefacedMarker(file.name)));
+}
+
+/** Shown once in the mapping summary however many originals there are. */
+const UNDEFACED_WARNING =
+  'WARNING: Undefaced originals were found next to their defaced copies. The originals are left out of the export.';
 
 // ── Confidence calculation ────────────────────────────────────────
 
@@ -262,6 +280,7 @@ export function runDetection(
    */
   niftiHeaderMap?: Map<string, NiftiHeaderInfo>,
 ): DetectionResult[] {
+  const undefacedOriginals = findUndefacedOriginals(files);
   const isCustomStructure = structure.presetId === 'custom-timepoints';
   // Phase 2 addition (August 2026): Single session datasets have no
   // session concept at all -- every file should end up with session =
@@ -308,7 +327,7 @@ export function runDetection(
       if (isEdfFile && edfHeaderMap) {
         date = edfHeaderMap.get(file.relativePath)?.acquisitionDate ?? null;
       } else if (!isJsonFile && sidecarMap) {
-        date = sidecarMap.get(sidecarKey(file.relativePath))?.acquisitionDate ?? null;
+        date = sidecarFor(sidecarMap, file)?.acquisitionDate ?? null;
       }
 
       if (date) {
@@ -452,7 +471,7 @@ export function runDetection(
     }
 
     // Layer 2: Filename keywords
-    const fnResult = detectFromFilename(file.name);
+    const fnResult = detectFromFilename(isDefacedImage(file.name) ? withoutDefacedMarker(file.name) : file.name);
     reasons.push(...fnResult.reasons);
     if (fnResult.modality) {
       // Filename keywords override extension guess if available
@@ -482,7 +501,7 @@ export function runDetection(
     // use its scan-name text as a high-signal modality/session clue.
     const isJsonFile = file.name.toLowerCase().endsWith('.json');
     if (sidecarMap && !isJsonFile) {
-      const sidecar = sidecarMap.get(sidecarKey(file.relativePath));
+      const sidecar = sidecarFor(sidecarMap, file);
       if (sidecar) {
         // ── DICOM ImageType: authoritative, checked before keywords ──
         // ImageType is the scanner's structured statement about the image,
@@ -698,7 +717,7 @@ export function runDetection(
     // ImageType already decided, so the sidecar always wins.
     if (!modalityLocked && /\.nii(\.gz)?$/i.test(file.name)) {
       const normalizedName = normalizeForKeywords(
-        file.name.replace(/\.nii\.gz$/i, '').replace(/\.nii$/i, ''),
+        stripDefacedMarker(file.name.replace(/\.nii\.gz$/i, '').replace(/\.nii$/i, '')),
       );
       const diffusionKind = derivedDiffusionKind(normalizedName);
       const projectionKind = derivedProjectionKind(normalizedName);
@@ -879,7 +898,7 @@ export function runDetection(
       });
     }
 
-    const pet = petInfoFor(file, sidecarMap?.get(sidecarKey(file.relativePath)), modality, nifti);
+    const pet = petInfoFor(file, sidecarFor(sidecarMap, file), modality, nifti);
     intermediateResults.push({ file, modality, session, reasons, possibleModalities, modalityLocked, derivedLabel, ambiguousSessionCandidate, pet, nifti });
   }
 
@@ -1099,10 +1118,23 @@ export function runDetection(
         if (getFolderPath(other.relativePath) !== thisFolder) return false;
         const otherStem = imageStemOf(other.name);
         if (!otherStem) return false;
-        const m = otherStem.match(/^_(.+)_\d{5,14}_\d+$/);
-        return m ? m[1] === thisStem : false;
+        // A defaced copy only duplicates another defaced copy; an undefaced
+        // original is handled by undefacedOriginalOf below.
+        if (isDefacedImage(other.name) !== isDefacedImage(file.name)) return false;
+        const m = stripDefacedMarker(otherStem).match(/^_(.+)_\d{5,14}_\d+$/);
+        return m ? m[1] === stripDefacedMarker(thisStem) : false;
       });
       if (decoratedTwin) duplicateOf = decoratedTwin.name;
+    }
+
+    const undefacedOriginalOf = undefacedOriginals.get(file.relativePath);
+    if (undefacedOriginalOf) {
+      reasons.push({
+        layer: 'filename',
+        message: `A defaced copy, "${undefacedOriginalOf}", is in the same folder. This is the undefaced original, so it is never exported.`,
+        weight: 0,
+      });
+      reasons.push({ layer: 'filename', message: UNDEFACED_WARNING, weight: 0 });
     }
 
     // A modality resting only on the blind default is a guess, not a
@@ -1125,6 +1157,7 @@ export function runDetection(
       confidence,
       modalityIsGuess,
       duplicateOf,
+      undefacedOriginalOf,
       derivedLabel: intermediate.derivedLabel,
       pet: intermediate.pet,
       niftiHeader: intermediate.nifti,

@@ -79,7 +79,7 @@ export default function NotFoundPage() {
       </div>
 
       {/* Quick links to common destinations */}
-      <div className="mt-12 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+      <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
         <QuickLink
           to="/tool"
           label="NeuroGate Tool"
@@ -90,7 +90,7 @@ export default function NotFoundPage() {
         <QuickLink
           to="/docs"
           label="Documentation"
-          desc="Governance framework and SOPs for the initiative."
+          desc="Governance framework and SOPs."
           accent={PENN_BLUE}
           bg="rgba(1,31,91,0.06)"
         />

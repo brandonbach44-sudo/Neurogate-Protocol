@@ -294,9 +294,13 @@ export default function ExportStep({
           <div className="min-w-0">
             <p className="text-sm font-medium text-green-800">
               <span className="text-green-600 text-lg mr-1">&#10003;</span>
-              Exported {desktopResult.filesWritten} files, with the audit log, to:
+              Exported {desktopResult.filesWritten} files, with two audit logs, to:
             </p>
             <p className="font-mono text-xs text-green-900 mt-1 break-all">{desktopResult.outputDir}</p>
+            <p className="text-xs text-green-800 mt-2">
+              Share <strong>bids_output</strong> and, if needed, the audit log ending in <strong>_shareable.json</strong>.
+              Keep the other audit log at your site: it contains original file names.
+            </p>
           </div>
           <Button
             variant="secondary"
