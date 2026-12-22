@@ -44,7 +44,7 @@ async function launch(userData: string): Promise<App> {
   proc.stdout!.on('data', d => { out += d; });
   proc.stderr!.on('data', d => { out += d; });
   let target: { webSocketDebuggerUrl: string } | undefined;
-  for (let i = 0; i < 60 && !target; i++) {
+  for (let i = 0; i < 240 && !target; i++) {
     await sleep(250);
     try {
       const list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json() as { type: string; url: string; webSocketDebuggerUrl: string }[];

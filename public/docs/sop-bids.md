@@ -3,13 +3,13 @@
 | Field | Value |
 |---|---|
 | **Document ID** | SOP-BIDS-001 |
-| **Version** | 3.10 |
+| **Version** | 3.11 |
 | **Effective Date** | 2026-12-22 |
 | **Author** | Brandon Bach |
 | **Advisor** | Nishant Sinha |
 | **Status** | Approved |
-| **Parent Document** | GOV-001 Regulatory and Governance Framework v2.10 |
-| **Related Documents** | SOP-GUI-001 v3.9 |
+| **Parent Document** | GOV-001 Regulatory and Governance Framework v2.11 |
+| **Related Documents** | SOP-GUI-001 v3.10 |
 
 ---
 
@@ -1081,6 +1081,7 @@ The tool does not issue a validation message when it routes scanner-computed der
 | 3.8 | November 3, 2026 | Brandon Bach | Sections 4.1 and 4.3: the institution prefix is 2 or more uppercase letters, with no upper limit (previously 2 to 6). Header references updated to GOV-001 v2.8 and SOP-GUI-001 v3.7. |
 | 3.9 | November 6, 2026 | Brandon Bach | Section 13.4: the same filename in several sessions is information unless two copies are the same size. Header references updated to GOV-001 v2.9 and SOP-GUI-001 v3.8. |
 | 3.10 | December 22, 2026 | Brandon Bach | Status set to Approved. Updated for NeuroGate 1.9.1. Sections 11.2, 12.4 and 13.1: undefaced originals with a defaced copy in the same folder are never exported. Corrected statements left over from earlier versions: `IntendedFor` is filled in (5.3), EEG task labels can be changed (6.1.6), and Persyst pairs and channel/electrode names are checked (6.2.2). Sections 12.1 and 13.6: NIfTI header text included in the PHI checks. Section 10.2: ages above 89 are recorded as 89. Section 11: shifted dates are not treated as HIPAA Safe Harbor, and the date shift is never 0. Section 12.2: website download and browser version. Source list updated. |
+| 3.11 | December 22, 2026 | Brandon Bach | Header references updated to GOV-001 v2.11 and SOP-GUI-001 v3.10. No change to requirements. |
 
 ---
 

@@ -6,9 +6,9 @@
  * `npm run docs:pdf` to rebuild its PDF.
  */
 export const DOCUMENTS = [
-  { id: 'GOV-001', slug: 'gov-001', version: '2.10' },
-  { id: 'SOP-BIDS-001', slug: 'sop-bids', version: '3.10' },
-  { id: 'SOP-GUI-001', slug: 'sop-gui', version: '3.9' },
+  { id: 'GOV-001', slug: 'gov-001', version: '2.11' },
+  { id: 'SOP-BIDS-001', slug: 'sop-bids', version: '3.11' },
+  { id: 'SOP-GUI-001', slug: 'sop-gui', version: '3.10' },
 ] as const;
 
 export type DocumentId = (typeof DOCUMENTS)[number]['id'];

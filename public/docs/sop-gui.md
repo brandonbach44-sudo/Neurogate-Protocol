@@ -3,13 +3,13 @@
 | Field | Value |
 |---|---|
 | **Document ID** | SOP-GUI-001 |
-| **Version** | 3.9 |
+| **Version** | 3.10 |
 | **Effective Date** | 2026-12-22 |
 | **Author** | Brandon Bach |
 | **Advisor** | Nishant Sinha |
 | **Status** | Approved |
-| **Parent Framework** | GOV-001 Regulatory and Governance Framework v2.10 |
-| **Related Documents** | SOP-BIDS-001 v3.10 |
+| **Parent Framework** | GOV-001 Regulatory and Governance Framework v2.11 |
+| **Related Documents** | SOP-BIDS-001 v3.11 |
 
 ---
 
@@ -430,7 +430,7 @@ The Validate step runs the tool's checks and shows the results. Under SOP-BIDS-0
 
 ### 10.1 The Validation Screen
 
-- A banner reads **Validation Passed** or **Validation Failed**, with counts of errors, warnings and info (and dismissed issues, if any).
+- A banner gives the result, with counts of errors, warnings and info (and dismissed issues, if any). It reads **Validation Passed** when the checks found no errors, **Validation Failed** while any error is open, and **No Open Errors (N Dismissed)** when every error was dismissed. In the last case you can continue to Export, but the checks did find errors.
 - Category cards appear for each category that has issues: BIDS Structure, PHI / Privacy, Required Files, Cross-Session, File Format, Metadata, Defacing, Consistency. Clicking a card filters the list to that category.
 - A severity filter shows **All**, **Error**, **Warning** and **Info**, with counts.
 - Clicking an issue expands it. Issues that allow it show **Dismiss this issue**.
@@ -858,3 +858,4 @@ Do not send the full audit log or screenshots of the Mapping table outside the s
 | 3.7 | November 3, 2026 | Brandon Bach | Updated for NeuroGate 1.9.0. Sections 4.2 and 9.1: the institution prefix is 2 or more uppercase letters, with no upper limit (previously 2 to 6). Header references updated to GOV-001 v2.8 and SOP-BIDS-001 v3.8. |
 | 3.8 | November 6, 2026 | Brandon Bach | Updated for NeuroGate 1.9.0. Section 8.4: removing a data file also removes its sidecar and gradient files; a confirmation dialog appears before removal. Sections 10.4 and 13.3: the same filename in several sessions is information, or a warning when two copies are the same size. Header references updated to GOV-001 v2.9 and SOP-BIDS-001 v3.9. |
 | 3.9 | December 22, 2026 | Brandon Bach | Status set to Approved. Updated for NeuroGate 1.9.1. Sections 4.2, 8.3, 10.4, 11.2 and 12.2: undefaced originals with a defaced copy in the same folder are never exported. Corrected statements left over from earlier versions: unticking the attestation is logged (9.4), extra files can be removed in Mapping (10.3), channels and events tables follow their recording's task (11.2), and Metadata entries return after a reload (16). Sections 11.1 and 11.6: the date shift is never 0, ages above 89 are recorded as 89, and the HIPAA basis for sharing is confirmed before upload. Section 4.4: install steps point to the Download page. |
+| 3.10 | December 22, 2026 | Brandon Bach | Updated for NeuroGate 1.9.2. Section 10.1: when every error has been dismissed, the banner reads No Open Errors (N Dismissed) instead of Validation Failed. Header references updated to GOV-001 v2.11 and SOP-BIDS-001 v3.11. |

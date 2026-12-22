@@ -6,7 +6,7 @@ import type { ValidationReport, ValidationIssue, ValidationCategory, ValidationS
 import type { DatasetStructure } from '../types/sessionStructure';
 import { runValidation } from '../lib/validation';
 import { useAudit } from '../lib/audit';
-import { FolderIcon, ShieldIcon, ClipboardIcon, LinkIcon, FileIcon, TagIcon, BrainIcon, CheckCircleIcon, XCircleIcon } from './Icons';
+import { FolderIcon, ShieldIcon, ClipboardIcon, LinkIcon, FileIcon, TagIcon, BrainIcon, CheckCircleIcon, XCircleIcon, AlertCircleIcon } from './Icons';
 
 interface ValidationStepProps {
   detectionResults: DetectionResult[];
@@ -125,6 +125,23 @@ export default function ValidationStep({
     return report.issues.filter(i => i.severity === 'error' && !dismissedIds.has(i.id)).length;
   }, [report, dismissedIds]);
 
+  // ── Banner ────────────────────────────────────────────────
+  // Three states: no errors, open errors, or every error dismissed. The last
+  // isn't shown as passed, because the checks did find errors.
+  const banner = !report ? null
+    : report.passed ? {
+      title: 'Validation Passed', icon: <CheckCircleIcon size={32} color="#16a34a" />,
+      box: 'bg-green-50 border border-green-200', heading: 'text-green-800', text: 'text-green-600',
+    }
+    : activeErrors > 0 ? {
+      title: 'Validation Failed', icon: <XCircleIcon size={32} color="#dc2626" />,
+      box: 'bg-red-50 border border-red-200', heading: 'text-red-800', text: 'text-red-600',
+    }
+    : {
+      title: `No Open Errors (${report.errorCount} Dismissed)`, icon: <AlertCircleIcon size={32} color="#d97706" />,
+      box: 'bg-amber-50 border border-amber-200', heading: 'text-amber-800', text: 'text-amber-700',
+    };
+
   const toggleExpand = (id: string) => {
     setExpandedIds(prev => {
       const next = new Set(prev);
@@ -153,20 +170,20 @@ export default function ValidationStep({
     );
   }
 
-  if (!report) return null;
+  if (!report || !banner) return null;
 
   return (
     <div className="w-full max-w-4xl mx-auto">
       {/* Summary banner */}
-      <div className={`rounded-lg p-5 mb-6 ${report.passed ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'}`}>
+      <div className={`rounded-lg p-5 mb-6 ${banner.box}`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span>{report.passed ? <CheckCircleIcon size={32} color="#16a34a" /> : <XCircleIcon size={32} color="#dc2626" />}</span>
+            <span>{banner.icon}</span>
             <div>
-              <h2 className={`text-lg font-semibold ${report.passed ? 'text-green-800' : 'text-red-800'}`}>
-                {report.passed ? 'Validation Passed' : 'Validation Failed'}
+              <h2 className={`text-lg font-semibold ${banner.heading}`}>
+                {banner.title}
               </h2>
-              <p className={`text-sm ${report.passed ? 'text-green-600' : 'text-red-600'}`}>
+              <p className={`text-sm ${banner.text}`}>
                 {report.errorCount} error{report.errorCount !== 1 ? 's' : ''}, {report.warningCount} warning{report.warningCount !== 1 ? 's' : ''}, {report.infoCount} info
                 {dismissedIds.size > 0 && ` (${dismissedIds.size} dismissed)`}
               </p>

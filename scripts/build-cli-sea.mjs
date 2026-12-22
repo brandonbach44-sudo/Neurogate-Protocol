@@ -35,7 +35,7 @@
  * worth the risk for a v1 CLI binary. Straightforward and robust beats
  * marginally faster startup here.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, copyFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -151,6 +151,19 @@ function main() {
     } catch {
       console.warn('[cli:sea] ad-hoc codesign failed -- the binary may not run on macOS without it. Install Xcode command line tools and re-run.');
     }
+  }
+
+  // Start the finished binary once. Given a folder that doesn't exist, it
+  // prints an error and exits, which is enough to show that it runs. Without
+  // this, a binary that can't start would still be packaged and released.
+  console.log('[cli:sea] Checking that the binary starts...');
+  const missing = join(DIST_CLI, 'no-such-folder');
+  const started = spawnSync(OUTPUT_PATH, [missing], { encoding: 'utf-8', timeout: 60_000 });
+  const printed = `${started.stdout ?? ''}${started.stderr ?? ''}`;
+  if (!printed.includes('is not a directory that exists')) {
+    console.error(`[cli:sea] The binary didn't start correctly (exit ${started.status ?? started.signal}).\n${started.error ?? ''}\n${printed}`);
+    process.exitCode = 1;
+    return;
   }
 
   console.log(`\n[cli:sea] Done: ${OUTPUT_PATH}`);

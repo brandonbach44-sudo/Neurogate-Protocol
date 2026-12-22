@@ -140,9 +140,9 @@ Separately, the **CI** workflow (`.github/workflows/ci.yml`) runs on every push 
 
 User-facing documents live in `public/docs/` and are shown on the app's Documentation page, each with a PDF download:
 
-- GOV-001 v2.10: Regulatory and Governance Framework
-- SOP-BIDS-001 v3.10: BIDS Data Structure
-- SOP-GUI-001 v3.9: NeuroGate Compliance Tool User Guide
+- GOV-001 v2.11: Regulatory and Governance Framework
+- SOP-BIDS-001 v3.11: BIDS Data Structure
+- SOP-GUI-001 v3.10: NeuroGate Compliance Tool User Guide
 
 The versions shown on the Documentation page come from `src/docVersions.ts`. When you bump a document's version (its `| **Version** |` row), update `src/docVersions.ts` too, or `npm run regression` (and so the release) fails. After any edit to a document, run `npm run docs:pdf` (needs Google Chrome) to rebuild its PDF; the same check fails if a PDF is out of date.
 

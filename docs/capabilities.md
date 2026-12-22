@@ -2,7 +2,7 @@
 
 **This file is the single source of truth for what NeuroGate does.** Every user-facing document (GOV-001, SOP-BIDS-001, SOP-GUI-001, README) and every page in the app describes only what's listed here. When a feature is added or changed, update this file first, then the documents.
 
-It was verified line by line against the code on 2026-09-30 (version 1.0.1 plus that day's changes) and updated for each release since; this revision is for 1.9.1 (undefaced originals are never exported; the date shift is never 0; documents downloadable as PDF). File references are relative to the repo root.
+It was verified line by line against the code on 2026-09-30 (version 1.0.1 plus that day's changes) and updated for each release since; this revision is for 1.9.2 (the Validate banner when every error is dismissed). File references are relative to the repo root.
 
 ---
 
@@ -99,7 +99,7 @@ Four tabs, each marked complete or incomplete ("N of 4 sections complete"):
 **No demographics** (age, sex, handedness) are collected.
 
 ### Step 5: Validate (`src/components/ValidationStep.tsx`, `src/lib/validation/`)
-- **Screen:** category cards that filter the list, a severity filter (All / Error / Warning / Info, with counts), "Dismiss this issue" in an expanded card, and **Re-run Checks** (which clears dismissals).
+- **Screen:** category cards that filter the list, a severity filter (All / Error / Warning / Info, with counts), "Dismiss this issue" in an expanded card, and **Re-run Checks** (which clears dismissals). The banner reads "Validation Passed" (no errors), "Validation Failed" (an error is open) or "No Open Errors (N Dismissed)" (every error was dismissed).
 - **What blocks:** any error that hasn't been dismissed blocks "Continue to Export"; the button then reads "Fix N Errors to Continue". Most errors can't be dismissed, but the Implant required-file errors can.
 - The checks themselves are listed in §7.
 

@@ -7,6 +7,8 @@
  *   2. Going back and forth doesn't repeat audit entries.
  *   3. Dismissing an issue, re-running checks and unticking the defacing
  *      attestation are each logged.
+ *      The banner stops saying "Validation Failed" once every error is
+ *      dismissed, and says it again after a re-run.
  *   4. "Change structure" returns to the Structure step, keeps the audit
  *      log, and the new structure is used.
  *   5. A page reload keeps the audit log.
@@ -113,7 +115,8 @@ async function main() {
   const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', ...ciFlags, `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
   try {
     let target: { webSocketDebuggerUrl: string } | undefined;
-    for (let i = 0; i < 40 && !target; i++) {
+    // A busy CI runner can take well over 10 seconds to start Chrome.
+    for (let i = 0; i < 240 && !target; i++) {
       await sleep(250);
       try {
         const list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json() as { type: string; webSocketDebuggerUrl: string }[];
@@ -139,9 +142,12 @@ async function main() {
     await click('Continue');
     await waitFor(`document.querySelector('input[type=file][multiple]')`, 'drop zone');
 
-    // Drop files: one demo patient, without its events table, so Validate
-    // has a dismissable warning (events.tsv missing in ses-postimplant).
-    const demoFiles = walk(join(REPO_ROOT, 'demo-data', 'EpilepsyStudy_Raw', 'Patient_001')).filter(f => !f.endsWith('events_001.tsv'));
+    // Drop files: one demo patient, without its electrodes and events
+    // tables, so Validate has one error that can be dismissed (electrodes.tsv
+    // missing in ses-postimplant) and a dismissable warning (events.tsv).
+    // The scalp EEG folder is left out: files added this way have no folder
+    // names, so its channels_001.tsv would clash with the iEEG one.
+    const demoFiles = walk(join(REPO_ROOT, 'demo-data', 'EpilepsyStudy_Raw', 'Patient_001')).filter(f => !/(electrodes|events)_001\.tsv$|Session_preimplant.eeg/.test(f));
     await addFiles(demoFiles);
     check(await waitFor(hasText('Continue to Metadata'), 'mapping', 15000), 'files added, mapping shown');
 
@@ -215,13 +221,17 @@ async function main() {
     // ── 3. Dismissals, re-run, attestation untick ────────────────────
     await evaluate<void>(`[...document.querySelectorAll('button')].filter(b => b.innerText.trim().endsWith('▶')).forEach(b => b.click())`);
     await sleep(200);
+    check(await evaluate<boolean>(hasText('Validation Failed')), 'banner says Validation Failed while an error is open');
     const dismissed = await click('Dismiss this issue');
     check(dismissed, 'a dismissable issue to dismiss');
     if (dismissed) {
       check(/Dismissed (error|warning|info) "/.test(await openAuditPanel()), 'dismissal logged');
+      check(await evaluate<boolean>(`${hasText('No Open Errors (1 Dismissed)')} && !${hasText('Validation Failed')}`), 'banner says no open errors once the only error is dismissed');
+      check(await evaluate<boolean>(`[...document.querySelectorAll('button')].some(b => b.innerText.trim() === 'Continue to Export' && !b.disabled)`), 'Continue to Export is available');
       await click('Re-run Checks');
       await waitFor(hasText('Back to Metadata'), 'validation re-run', 15000);
       check(/Checks re-run; 1 dismissed issue shown again/.test(await openAuditPanel()), 're-run that clears a dismissal is logged');
+      check(await evaluate<boolean>(hasText('Validation Failed')), 'banner says Validation Failed again after the re-run');
     }
     await click('Back to Metadata');
     await waitFor(`document.querySelector('#ms-institution-prefix')`, 'metadata');

@@ -4,7 +4,7 @@ First-time setup for working on NeuroGate from this repo.
 
 ## 1. Install Node.js
 
-Install Node.js 20.19 or later from [nodejs.org](https://nodejs.org); Vite 8 needs `^20.19.0 || >=22.12.0`, and the release workflow builds on the latest Node 20. Check:
+Install Node.js 20.19 or later from [nodejs.org](https://nodejs.org); Vite 8 needs `^20.19.0 || >=22.12.0`, and the release workflow builds on the latest Node 22. Check:
 
 ```bash
 node --version   # v20.19 or later

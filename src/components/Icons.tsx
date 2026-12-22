@@ -124,6 +124,18 @@ export function XCircleIcon({ size = defaults.size, className, color = defaults.
   );
 }
 
+/** Exclamation circle icon (for errors that were all dismissed) */
+export function AlertCircleIcon({ size = defaults.size, className, color = defaults.color }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="8" x2="12" y2="12.5" />
+      <line x1="12" y1="16" x2="12.01" y2="16" />
+    </svg>
+  );
+}
+
 /** Neuron/network icon (for the header branding) */
 export function NeuronIcon({ size = defaults.size, className, color = defaults.color }: IconProps) {
   return (

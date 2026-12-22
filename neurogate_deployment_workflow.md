@@ -51,12 +51,12 @@ Download page: <https://epilepsy-gui.vercel.app/download> (installers are on <ht
    ```
 
 3. `release.yml` runs:
-   - **build** (matrix: `windows-latest`, `macos-latest`, `ubuntu-latest`, Node 20):
+   - **build** (matrix: `windows-latest`, `macos-latest`, `ubuntu-latest`, Node 22):
      1. Fail if the tag isn't `v` + `package.json` version (electron-builder names the release from `package.json`, not the tag).
      2. `npm ci`
      3. `npm run regression` (must pass, or nothing ships): every `tests/regression*.ts` suite. `tests/regression_docs.ts` fails if a document's PDF is out of date (`npm run docs:pdf` rebuilds them) or if a version in `src/docVersions.ts` doesn't match its `public/docs/*.md` document's `| **Version** |` row, so a document version bump must update `src/docVersions.ts` too.
      4. `npm run build` (frontend)
-     5. `npm run cli:sea` (standalone CLI binary for that OS)
+     5. `npm run cli:sea` (standalone CLI binary for that OS; fails if the binary doesn't start)
      6. `npm run desktop:bundle` (`electron/desktop-export.cjs`)
      7. `npx electron-builder --publish always` with `CSC_IDENTITY_AUTO_DISCOVERY=false`, uploading into a **draft** release so all three jobs land in the same one.
    - **finalize** (after all builds succeed): writes the release notes (download table, update note, first-install steps) and publishes the release as latest.
@@ -68,7 +68,7 @@ Because electron-updater ignores drafts, installed apps are never offered a rele
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push (any branch) and every pull request, on `ubuntu-latest` with Node 20: `npm ci`, `npm run lint`, `npm run build`, `npm run regression`, then `npm run verify:export`, `verify:cli` and `verify:adapter`, then `npm run desktop:bundle` and `npx tsx tests/verify_desktop_export.ts`. A second job, `ui` (Node 22), runs `tests/verify_ui_flow.ts` in Chrome and `tests/verify_desktop_close.ts` in Electron under `xvfb-run`. CI builds no installers and publishes nothing. Vercel deploys `main` to the website without waiting for it, so a red CI run on `main` means the website may already be serving the broken commit. Check that CI is green before tagging a release.
+`.github/workflows/ci.yml` runs on every push (any branch) and every pull request, on `ubuntu-latest` with Node 22: `npm ci`, `npm run lint`, `npm run build`, `npm run regression`, then `npm run verify:export`, `verify:cli` and `verify:adapter`, then `npm run desktop:bundle` and `npx tsx tests/verify_desktop_export.ts`. A second job, `ui`, runs `tests/verify_ui_flow.ts` in Chrome and `tests/verify_desktop_close.ts` in Electron under `xvfb-run`. CI builds no installers and publishes nothing. Vercel deploys `main` to the website without waiting for it, so a red CI run on `main` means the website may already be serving the broken commit. Check that CI is green before tagging a release.
 
 ---
 
